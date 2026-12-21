@@ -1,6 +1,9 @@
 package com.chessmentor
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -16,6 +19,8 @@ import com.chessmentor.data.GameEntity
 import com.chessmentor.data.ReviewTaskEntity
 import com.chessmentor.openings.OpeningTrainingScreen
 import com.chessmentor.sync.SyncScheduler
+import com.chessmentor.update.AppUpdate
+import com.chessmentor.update.UpdateManager
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -29,6 +34,9 @@ class MainActivity : ComponentActivity() {
                 var chessCom by remember { mutableStateOf(prefs.getString("chesscom_username", "") ?: "") }
                 var lichess by remember { mutableStateOf(prefs.getString("lichess_username", "") ?: "") }
                 var selectedTab by remember { mutableIntStateOf(0) }
+                var updateMessage by remember { mutableStateOf("Проверяй новые версии Chess Mentor.") }
+                var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
+                var updateBusy by remember { mutableStateOf(false) }
                 val database = remember { AppDatabase.get(this) }
                 val games by database.games().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
                 val tasks by database.reviewTasks().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -43,6 +51,61 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Text("Chess Mentor", style = MaterialTheme.typography.headlineLarge)
                         Text("Твои партии. Твои ошибки. Твой прогресс.")
+                        ElevatedCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Обновление приложения", style = MaterialTheme.typography.titleMedium)
+                                Text(updateMessage, style = MaterialTheme.typography.bodySmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        enabled = !updateBusy,
+                                        onClick = {
+                                            scope.launch {
+                                                updateBusy = true
+                                                updateMessage = "Проверяю GitHub Releases…"
+                                                try {
+                                                    availableUpdate = UpdateManager.check(this@MainActivity)
+                                                    updateMessage = availableUpdate?.let { "Доступна версия ${it.version}." }
+                                                        ?: "Установлена последняя версия."
+                                                } catch (e: Exception) {
+                                                    updateMessage = e.message ?: "Не удалось проверить обновления."
+                                                } finally {
+                                                    updateBusy = false
+                                                }
+                                            }
+                                        }
+                                    ) { Text(if (updateBusy) "Подожди…" else "Проверить") }
+                                    if (availableUpdate != null) {
+                                        Button(
+                                            enabled = !updateBusy,
+                                            onClick = {
+                                                if (!packageManager.canRequestPackageInstalls()) {
+                                                    val intent = Intent(
+                                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                        Uri.parse("package:$packageName")
+                                                    )
+                                                    startActivity(intent)
+                                                    updateMessage = "Разреши установку из этого источника, вернись в приложение и нажми «Установить»."
+                                                } else {
+                                                    scope.launch {
+                                                        updateBusy = true
+                                                        updateMessage = "Скачиваю обновление…"
+                                                        try {
+                                                            val uri = UpdateManager.download(this@MainActivity, availableUpdate!!)
+                                                            UpdateManager.install(this@MainActivity, uri)
+                                                            updateMessage = "APK загружен. Подтверди установку в окне Android."
+                                                        } catch (e: Exception) {
+                                                            updateMessage = e.message ?: "Не удалось установить обновление."
+                                                        } finally {
+                                                            updateBusy = false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        ) { Text("Установить") }
+                                    }
+                                }
+                            }
+                        }
                         ElevatedCard {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Источники партий", style = MaterialTheme.typography.titleMedium)
