@@ -20,8 +20,6 @@ data class MoveDiagnosis(
 )
 
 object StockfishCoach {
-    private const val START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-
     suspend fun bestMove(fen: String, elo: Int): String {
         val engine = getStockfish()
         engine.setOption("Threads", "2")
@@ -39,7 +37,7 @@ object StockfishCoach {
     ): List<MoveDiagnosis> {
         val replay = parsePgnReplay(pgn)
         require(replay.plies.isNotEmpty()) { replay.error ?: "В PGN не найдены ходы партии." }
-        val positions = mutableListOf(ChessPosition.fromFen(START_FEN))
+        val positions = mutableListOf(ChessPosition.fromFen(replay.startFen))
         replay.plies.forEach { ply ->
             val before = positions.last()
             val move = before.moveFromSan(ply.san)
