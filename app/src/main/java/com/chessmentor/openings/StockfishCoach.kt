@@ -24,8 +24,13 @@ object StockfishCoach {
         val engine = getStockfish()
         engine.setOption("Threads", "2")
         engine.setOption("Hash", "64")
-        engine.setOption("UCI_LimitStrength", "true")
-        engine.setOption("UCI_Elo", elo.toString())
+        if (elo < 1320) {
+            engine.setOption("UCI_LimitStrength", "false")
+            engine.setOption("Skill Level", "0")
+        } else {
+            engine.setOption("UCI_LimitStrength", "true")
+            engine.setOption("UCI_Elo", elo.toString())
+        }
         engine.setPosition(fen = fen)
         return engine.search(depth = 14).bestMove
     }
