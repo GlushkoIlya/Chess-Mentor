@@ -19,9 +19,10 @@ class GameSyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork() = withContext(Dispatchers.IO) {
         try {
             val prefs = applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
-            val lichessUser = prefs.getString("lichess_username", "")?.trim().orEmpty()
+            val chessComUser = prefs.getString("chesscom_username", "")?.trim()?.removePrefix("@").orEmpty()
+            val lichessUser = prefs.getString("lichess_username", "")?.trim()?.removePrefix("@").orEmpty()
             val games = mutableListOf<GameEntity>()
-            games += chessComGames()
+            if (chessComUser.isNotBlank()) games += chessComGames(chessComUser)
             if (lichessUser.isNotBlank()) games += lichessGames(lichessUser)
             AppDatabase.get(applicationContext).games().insertAll(games)
             Result.success()
@@ -40,8 +41,8 @@ class GameSyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
     }
 
-    private fun chessComGames(): List<GameEntity> {
-        val archiveList = JSONObject(get("https://api.chess.com/pub/player/ilgluss/games/archives"))
+    private fun chessComGames(username: String): List<GameEntity> {
+        val archiveList = JSONObject(get("https://api.chess.com/pub/player/$username/games/archives"))
             .optJSONArray("archives") ?: return emptyList()
         val result = mutableListOf<GameEntity>()
         for (i in 0 until archiveList.length()) {
