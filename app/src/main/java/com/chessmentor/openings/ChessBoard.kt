@@ -29,7 +29,7 @@ import kotlin.math.sin
 private val LightSquare = Color(0xFFF0F0DD)
 private val DarkSquare = Color(0xFF769656)
 private val SelectedSquare = Color(0xFFF6F669)
-private val PreviousMove = Color(0x80F6F669)
+private val PreviousMove = Color(0x35D6C15A)
 private val LegalDot = Color(0x80505050)
 
 @Composable
