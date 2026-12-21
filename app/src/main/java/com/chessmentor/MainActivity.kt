@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
                             }
                         } else {
                             OpeningTrainingScreen(prefs)
+                        }
                     }
                 }
             }
@@ -155,7 +156,7 @@ private fun GameCard(game: GameEntity, isQueued: Boolean, onReview: () -> Unit) 
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("${game.white} — ${game.black}", style = MaterialTheme.typography.titleMedium)
             Text("${game.source} · ${game.result} · ${game.timeControl}")
-            Text(game.pgn.take(180).replace("\n", " "), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+            Text(game.pgn.take(180).replace("\\n", " "), style = MaterialTheme.typography.bodySmall, maxLines = 2)
             OutlinedButton(onClick = onReview, enabled = !isQueued) {
                 Text(if (isQueued) "Уже в повторении" else "Добавить в повторение")
             }
@@ -171,7 +172,7 @@ private fun ReviewCard(task: ReviewTaskEntity, game: GameEntity, onGrade: (Strin
             Text("${game.source} · ${game.result}")
             Text("Повторений: ${task.repetitions} · Интервал: ${task.intervalDays} дн.", style = MaterialTheme.typography.bodySmall)
             Text("Вспомни критические моменты партии, затем открой её PGN и проверь свои решения.")
-            Text(game.pgn.take(700).replace("\n", " "), style = MaterialTheme.typography.bodySmall, maxLines = 5)
+            Text(game.pgn.take(700).replace("\\n", " "), style = MaterialTheme.typography.bodySmall, maxLines = 5)
             Text("Насколько легко было вспомнить?")
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("AGAIN" to "Снова", "HARD" to "Трудно", "GOOD" to "Хорошо", "EASY" to "Легко")
