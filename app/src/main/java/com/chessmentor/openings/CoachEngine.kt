@@ -4,16 +4,9 @@ import kotlin.math.abs
 
 data class EngineChoice(val move: ChessMove, val score: Int, val nodes: Long)
 data class MoveDiagnosis(
-    val index: Int,
-    val san: String,
-    val fenBefore: String,
-    val fenAfter: String,
-    val evalBefore: Int,
-    val evalAfter: Int,
-    val bestMove: String?,
-    val swing: Int,
-    val label: String,
-    val explanation: String
+    val index: Int, val san: String, val fenBefore: String, val fenAfter: String,
+    val evalBefore: Int, val evalAfter: Int, val bestMove: String?, val swing: Int,
+    val label: String, val explanation: String
 )
 
 object CoachEngine {
@@ -45,58 +38,46 @@ object CoachEngine {
 
     fun bestMove(position: ChessPosition, depth: Int): EngineChoice? {
         var nodes = 0L
+        fun search(pos: ChessPosition, remaining: Int, alphaIn: Int, beta: Int, ply: Int): Int {
+            nodes++
+            val moves = pos.allLegalMoves()
+            if (moves.isEmpty()) {
+                val king = pos.board.indexOf(if (pos.whiteToMove) 'K' else 'k')
+                return if (king >= 0) -MATE + ply else 0
+            }
+            if (remaining <= 0) {
+                val whiteScore = evaluate(pos)
+                return if (pos.whiteToMove) whiteScore else -whiteScore
+            }
+            var alpha = alphaIn
+            val ordered = moves.sortedByDescending { move ->
+                pos.pieceAt(move.to)?.let { values[it.lowercaseChar()] } ?: 0
+            }
+            for (move in ordered) {
+                val score = -search(pos.play(move), remaining - 1, -beta, -alpha, ply + 1)
+                if (score > alpha) alpha = score
+                if (alpha >= beta) break
+            }
+            return alpha
+        }
+
         val moves = position.allLegalMoves()
         if (moves.isEmpty()) return null
         var best: ChessMove? = null
         var bestScore = Int.MIN_VALUE
         val ordered = moves.sortedByDescending { move ->
-            val target = position.pieceAt(move.to)
-            (target?.let { (values[it.lowercaseChar()] ?: 0) } ?: 0) * 10 -
-                (position.pieceAt(move.from)?.let { values[it.lowercaseChar()] } ?: 0)
+            position.pieceAt(move.to)?.let { values[it.lowercaseChar()] } ?: 0
         }
         for (move in ordered) {
-            val next = position.play(move)
-            val score = -search(next, depth - 1, -MATE, MATE, 1, ::incrementNodes)
-            nodes = searchNodes
+            val score = -search(position.play(move), depth - 1, -MATE, MATE, 1)
             if (score > bestScore) { bestScore = score; best = move }
         }
         return best?.let { EngineChoice(it, bestScore, nodes) }
     }
 
-    private var searchNodes: Long = 0
-    private fun incrementNodes() { searchNodes++ }
-
-    private fun search(
-        position: ChessPosition, depth: Int, alphaStart: Int, beta: Int, ply: Int,
-        count: () -> Unit
-    ): Int {
-        count()
-        val moves = position.allLegalMoves()
-        if (moves.isEmpty()) {
-            val king = position.board.indexOf(if (position.whiteToMove) 'K' else 'k')
-            return if (king >= 0) -MATE + ply else 0
-        }
-        if (depth <= 0) {
-            val whiteScore = evaluate(position)
-            return if (position.whiteToMove) whiteScore else -whiteScore
-        }
-        var alpha = alphaStart
-        val ordered = moves.sortedByDescending { move ->
-            val captured = position.pieceAt(move.to)?.let { values[it.lowercaseChar()] } ?: 0
-            captured
-        }
-        for (move in ordered) {
-            val score = -search(position.play(move), depth - 1, -beta, -alpha, ply + 1, count)
-            if (score > alpha) alpha = score
-            if (alpha >= beta) break
-        }
-        return alpha
-    }
-
     fun analyse(pgn: String): List<MoveDiagnosis> {
         val replay = parsePgnReplay(pgn)
-        val startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-        var before = ChessPosition.fromFen(startFen)
+        var before = ChessPosition.fromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
         val out = mutableListOf<MoveDiagnosis>()
         replay.plies.forEachIndexed { i, ply ->
             val move = before.moveFromSan(ply.san) ?: return@forEachIndexed
@@ -104,13 +85,8 @@ object CoachEngine {
             val best = bestMove(before, 2)
             val after = before.play(move)
             val afterEval = evaluate(after)
-            val moverDelta = if (before.whiteToMove) afterEval - beforeEval else beforeEval - afterEval
-            val bestUci = best?.move?.uci()
-            val loss = when {
-                bestUci == move.uci() -> 0
-                moverDelta <= -300 -> -moverDelta
-                else -> maxOf(0, (best?.score ?: 0) - (if (before.whiteToMove) afterEval else -afterEval))
-            }
+            val playedScore = if (before.whiteToMove) afterEval else -afterEval
+            val loss = if (best?.move?.uci() == move.uci()) 0 else maxOf(0, (best?.score ?: playedScore) - playedScore)
             val label = when {
                 loss >= 500 -> "Зевок"
                 loss >= 250 -> "Серьёзная ошибка"
@@ -119,13 +95,13 @@ object CoachEngine {
                 else -> "Хороший ход"
             }
             val explanation = when {
-                loss >= 250 -> "Здесь ты существенно ухудшил позицию. Сравни сыгранный ход с вариантом $bestUci: проверь безопасность фигур, угрозы соперника и тактические удары."
-                loss >= 100 -> "Этот ход упустил часть преимущества. Лучший кандидат был $bestUci. Перед ходом стоило проверить шахи, взятия и прямые угрозы."
-                loss >= 45 -> "Небольшая неточность: $bestUci сохранял более комфортную позицию. Ищи активное развитие и улучшение худшей фигуры."
-                else -> "Критической потери оценки на этом ходу нет. Продолжай искать угрозы соперника и улучшать расположение фигур."
+                loss >= 250 -> "На этом ходу оценка резко ухудшилась. Лучший кандидат — ${best?.move?.uci()}. Проверь, не оставил ли ты фигуру под боем и не пропустил ли тактическую угрозу."
+                loss >= 100 -> "Ты упустил часть преимущества. Сравни сыгранный ход с ${best?.move?.uci()}; сначала проверь шахи, взятия и прямые угрозы соперника."
+                loss >= 45 -> "Была более точная возможность: ${best?.move?.uci()}. Попробуй найти её на доске и сравнить планы."
+                else -> "Существенной потери оценки на этом ходу не обнаружено."
             }
             out += MoveDiagnosis(i + 1, ply.san, before.fen(), after.fen(), beforeEval, afterEval,
-                bestUci, loss, label, explanation)
+                best?.move?.uci(), loss, label, explanation)
             before = after
         }
         return out
