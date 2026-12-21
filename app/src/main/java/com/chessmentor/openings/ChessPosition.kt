@@ -167,16 +167,16 @@ class ChessPosition private constructor(
         val pawnRank = r + if (byWhite) -1 else 1
         for (df in listOf(-1, 1)) {
             val pf = f + df
-            if (pf in 0..7 && pawnRank in 0..7 && board[pawnRank * 8 + pf] == if (byWhite) 'P' else 'p') return true
+            if (pf in 0..7 && pawnRank in 0..7 && board[pawnRank * 8 + pf] == (if (byWhite) 'P' else 'p')) return true
         }
         for ((df, dr) in knightSteps) {
             val nf = f + df; val nr = r + dr
-            if (nf in 0..7 && nr in 0..7 && board[nr * 8 + nf] == if (byWhite) 'N' else 'n') return true
+            if (nf in 0..7 && nr in 0..7 && board[nr * 8 + nf] == (if (byWhite) 'N' else 'n')) return true
         }
         for (df in -1..1) for (dr in -1..1) {
             if (df == 0 && dr == 0) continue
             val nf = f + df; val nr = r + dr
-            if (nf in 0..7 && nr in 0..7 && board[nr * 8 + nf] == if (byWhite) 'K' else 'k') return true
+            if (nf in 0..7 && nr in 0..7 && board[nr * 8 + nf] == (if (byWhite) 'K' else 'k')) return true
         }
         for ((df, dr) in diagonal + straight) {
             var nf = f + df; var nr = r + dr; var distance = 1
