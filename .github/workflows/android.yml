@@ -22,7 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android API 37
+      - name: Install Android API 36
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
