@@ -13,6 +13,10 @@ class ChessPosition private constructor(
     val fullmove: Int
 ) {
     companion object {
+        private val knightSteps = listOf(1 to 2, 2 to 1, 2 to -1, 1 to -2, -1 to -2, -2 to -1, -2 to 1, -1 to 2)
+        private val diagonal = listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1)
+        private val straight = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+
         fun fromFen(fen: String): ChessPosition {
             val parts = fen.trim().split(Regex("\\s+"))
             require(parts.size >= 4) { "Некорректная позиция FEN" }
