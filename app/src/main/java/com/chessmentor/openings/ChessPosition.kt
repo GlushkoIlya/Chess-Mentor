@@ -216,11 +216,6 @@ class ChessPosition private constructor(
         return ChessPosition(next, !whiteToMove, rights, ep, half, fullmove + if (!whiteToMove) 1 else 0)
     }
 
-    companion object {
-        private val knightSteps = listOf(1 to 2, 2 to 1, 2 to -1, 1 to -2, -1 to -2, -2 to -1, -2 to 1, -1 to 2)
-        private val diagonal = listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1)
-        private val straight = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
-    }
 }
 
 fun squareName(square: Int): String = "${'a' + square % 8}${square / 8 + 1}"
