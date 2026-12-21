@@ -77,7 +77,11 @@ object StockfishCoach {
             val afterScore = whiteScores[index + 1]
             val best = bestMoves[index]
             val bestSan = before.allLegalMoves().firstOrNull { it.uci() == best }?.let { before.san(it) }
-            val rawLoss = if (before.whiteToMove) beforeScore - afterScore else afterScore - beforeScore
+            // Engine scores are reported from the side-to-move perspective.
+            // Compare the played continuation with the mover's perspective in both positions.
+            val moverScoreBefore = if (before.whiteToMove) beforeScore else -beforeScore
+            val moverScoreAfter = if (before.whiteToMove) -afterScore else afterScore
+            val rawLoss = moverScoreBefore - moverScoreAfter
             val loss = if (best == ply.uci) 0 else rawLoss.coerceAtLeast(0)
             val label = when {
                 loss >= 500 -> "Зевок"
