@@ -79,7 +79,9 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         when (tab) {
-                            0 -> CoachPlayScreen()
+                            0 -> CoachPlayScreen(onSaveGame = { game ->
+                                lifecycleScope.launch(Dispatchers.IO) { db.games().insertAll(listOf(game)) }
+                            })
                             1 -> if (openedGame != null) {
                                 GameReplayScreen(openedGame!!) { openedGame = null }
                             } else {
