@@ -50,6 +50,11 @@ class ChessPosition private constructor(
 
     fun pieceAt(square: Int): Char? = board.getOrNull(square)
 
+    fun isInCheck(): Boolean {
+        val king = board.indexOf(if (whiteToMove) 'K' else 'k')
+        return king >= 0 && isAttacked(king, byWhite = !whiteToMove)
+    }
+
     fun play(move: ChessMove): ChessPosition {
         require(move in legalMoves(move.from)) { "Недопустимый ход" }
         return applyUnchecked(move)
