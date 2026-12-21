@@ -25,6 +25,7 @@ import com.chessmentor.openings.GameReplayScreen
 import com.chessmentor.sync.SyncScheduler
 import com.chessmentor.update.AppUpdate
 import com.chessmentor.update.UpdateManager
+import com.chessmentor.update.NoPublishedReleaseException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -218,6 +219,7 @@ private fun ProfileScreen(prefs: android.content.SharedPreferences, onSync: () -
     var update by remember { mutableStateOf<AppUpdate?>(null) }
     var message by remember { mutableStateOf("Проверяй новые версии Chess Mentor.") }
     var busy by remember { mutableStateOf(false) }
+    var releaseMissing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -247,12 +249,23 @@ private fun ProfileScreen(prefs: android.content.SharedPreferences, onSync: () -
                             message = "Проверяю GitHub Releases…"
                             try {
                                 update = withContext(Dispatchers.IO) { UpdateManager.check(context) }
-                                message = update?.let { "Доступна версия ${it.version}." } ?: "Установлена последняя версия."
+                                releaseMissing = false
+                                message = update?.let { "Доступна версия ${it.version}." } ?: "Установлена последняя опубликованная версия."
+                            } catch (e: NoPublishedReleaseException) {
+                                update = null
+                                releaseMissing = true
+                                message = "GitHub доступен, но опубликованного APK-релиза пока нет. Это не ошибка сети: сборки Actions пока не опубликованы как Release."
                             } catch (e: Exception) {
+                                releaseMissing = false
                                 message = e.message ?: "Не удалось проверить обновления."
                             } finally { busy = false }
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Проверяю…" else "Проверить обновления") }
+                    if (releaseMissing) {
+                        OutlinedButton(onClick = {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/GlushkoIlya/Chess-Mentor/releases")))
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Открыть страницу релизов GitHub") }
+                    }
                     if (update != null) {
                         Button(enabled = !busy, onClick = {
                             if (!context.packageManager.canRequestPackageInstalls()) {
