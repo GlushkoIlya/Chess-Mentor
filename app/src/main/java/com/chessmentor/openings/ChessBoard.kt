@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +20,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.getDistance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -78,6 +82,37 @@ fun ChessBoard(
                                     selected = null
                                     onSquareSelected?.invoke(squareName(squareIndex))
                                 }
+                            }
+                            .pointerInput(enabled, position, squareIndex) {
+                                var dragDistance = Offset.Zero
+                                detectDragGestures(
+                                    onDragStart = {
+                                        dragDistance = Offset.Zero
+                                        if (piece != null && piece.isUpperCase() == position.whiteToMove) selected = squareIndex
+                                    },
+                                    onDrag = { change, amount ->
+                                        dragDistance += amount
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        if (enabled && dragDistance.getDistance() > size.width * 0.15f &&
+                                            piece != null && piece.isUpperCase() == position.whiteToMove) {
+                                            val targetColDisplay = displayCol + kotlin.math.round(dragDistance.x / size.width).toInt()
+                                            val targetRowDisplay = displayRow + kotlin.math.round(dragDistance.y / size.height).toInt()
+                                            if (targetColDisplay in 0..7 && targetRowDisplay in 0..7) {
+                                                val targetFile = if (flipped) 7 - targetColDisplay else targetColDisplay
+                                                val targetRank = if (flipped) targetRowDisplay else 7 - targetRowDisplay
+                                                val target = targetRank * 8 + targetFile
+                                                val move = position.legalMoves(squareIndex).firstOrNull { it.to == target }
+                                                if (move != null) {
+                                                    position = position.play(move)
+                                                    selected = null
+                                                    onMove?.invoke(position.fen(), move.uci())
+                                                } else selected = null
+                                            } else selected = null
+                                        }
+                                    }
+                                )
                             },
                         contentAlignment = Alignment.Center
                     ) {
