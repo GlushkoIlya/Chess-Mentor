@@ -25,6 +25,7 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
     var moves by remember { mutableStateOf(listOf<String>()) }
     var lastMove by remember { mutableStateOf<String?>(null) }
     var lastMoveLabel by remember { mutableStateOf<String?>(null) }
+    var hintMove by remember { mutableStateOf<String?>(null) }
     var finished by remember { mutableStateOf(false) }
     var savedGameId by remember { mutableStateOf<String?>(null) }
     var undoFen by remember { mutableStateOf<String?>(null) }
@@ -62,6 +63,7 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
         moves = emptyList()
         lastMove = null
         lastMoveLabel = null
+        hintMove = null
         savedGameId = null
         undoFen = null
         undoMoves = emptyList()
@@ -85,7 +87,7 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
             }
             AssistChip(onClick = {}, label = { Text(if (thinking) "Ход тренера" else "Твой ход") })
         }
-        ChessBoard(fen, modifier = Modifier.fillMaxWidth(), enabled = !thinking && !finished && position.whiteToMove, lastMoveUci = lastMove,
+        ChessBoard(fen, modifier = Modifier.fillMaxWidth(), enabled = !thinking && !finished && position.whiteToMove, lastMoveUci = lastMove, hintMoveUci = hintMove,
             onMove = { nextFen, uci ->
                 undoFen = fen
                 undoMoves = moves
@@ -94,6 +96,7 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
                 val playedMove = beforeUser.allLegalMoves().firstOrNull { it.uci() == uci }
                 val san = playedMove?.let { beforeUser.san(it) } ?: uci
                 fen = nextFen
+                hintMove = null
                 moves = moves + san
                 lastMove = uci
                 lastMoveLabel = san
@@ -117,6 +120,7 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
                                 val san = afterUser.san(move)
                                 val next = afterUser.play(move)
                                 fen = next.fen()
+                                hintMove = null
                                 moves = moves + san
                                 lastMove = move.uci()
                                 lastMoveLabel = san
@@ -143,6 +147,25 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
         ElevatedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(status, style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    hintMove = withContext(Dispatchers.Default) { StockfishCoach.bestMove(fen, elo) }
+                                    status = ""
+                                } catch (e: Exception) {
+                                    status = "Не удалось получить подсказку: " + (e.message ?: "ошибка")
+                                }
+                            }
+                        },
+                        enabled = !thinking && !finished,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Подсказка на доске") }
+                    OutlinedButton(onClick = { hintMove = null }, enabled = hintMove != null) {
+                        Text("Скрыть стрелку")
+                    }
+                }
                 Text("Рейтинг соперника", style = MaterialTheme.typography.labelLarge)
                 Box {
                     OutlinedButton(onClick = { levelMenuExpanded = true }, enabled = moves.isEmpty() && !thinking) {
