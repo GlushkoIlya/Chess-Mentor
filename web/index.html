@@ -28,7 +28,7 @@
 import {Chess} from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 const $=id=>document.getElementById(id), chess=new Chess();
 const pieceAsset=p=>'./pieces/'+p.color+p.type.toUpperCase()+'.svg';
-let selected=null,targets=[],flipped=false,mode='play',history=[],cursor=0,engine=null,engineReady=false,lastEval=null,hintMove=null;
+let selected=null,targets=[],flipped=false,mode='play',history=[],cursor=0,engine=null,engineReady=false,lastEval=null,hintMove=null,engineTask='bot';
 const readStore=(key,fallback=[])=>{try{const value=JSON.parse(localStorage.getItem(key)||'null');return Array.isArray(value)?value:fallback}catch{return fallback}};
 let games=readStore('cm.games'), reviews=readStore('cm.reviews'), startFen='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const persist=()=>{localStorage.setItem('cm.games',JSON.stringify(games));localStorage.setItem('cm.reviews',JSON.stringify(reviews));};
@@ -45,13 +45,50 @@ $('board').addEventListener('pointerdown',e=>{if(mode!=='play'||chess.turn()!=='
 $('board').addEventListener('pointerup',e=>{if(dragFrom===null||e.pointerId!==dragPointer)return;const from=dragFrom;dragFrom=null;dragPointer=null;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-sq]');if(target&&target.dataset.sq!==from&&playHumanMove(from,target.dataset.sq)){suppressClick=true;setTimeout(()=>{suppressClick=false},0)}else{selected=from;targets=chess.moves({square:from,verbose:true});renderBoard()}});
 $('board').addEventListener('pointercancel',()=>{dragFrom=null;dragPointer=null});
 $('board').addEventListener('click',e=>{if(suppressClick){e.preventDefault();return}let b=e.target.closest('[data-sq]');if(b&&mode==='play'&&chess.turn()==='w'&&!chess.isGameOver())selectSquare(b.dataset.sq)});
-function initEngine(){if(engine)return;try{engine=new Worker('./engine/stockfish-nnue-16-single.js',{type:'module'});engine.onerror=()=>{$('coach').textContent='Ошибка загрузки Stockfish. Обнови страницу и проверь подключение.';engineReady=false};engine.onmessage=e=>{let line=String(e.data);if(line==='uciok'){engine.postMessage('setoption name UCI_LimitStrength value true');engineReady=true;$('coach').textContent='Stockfish готов. Сила соперника: '+$('level').value+' ЭЛО.';if(chess.turn()==='b'&&!chess.isGameOver())botMove()}if(line.startsWith('bestmove')){let u=line.split(' ')[1];if(u&&u!=='(none)'&&chess.turn()==='b'&&!chess.isGameOver()){chess.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});hintMove=null;redraw()}else if(u&&u!=='(none)'){hintMove=u;renderBoard();$('coach').textContent='';}}if(line.includes(' score cp ')){let m=line.match(/score cp (-?\d+)/);if(m){lastEval=Number(m[1]);$('evalfill').style.width=(100/(1+Math.exp(-lastEval/350)))+'%'}}};engine.postMessage('uci');}catch(e){$('coach').textContent='Stockfish не удалось загрузить. Проверь подключение к интернету.'}}
-function botMove(){if(chess.turn()!=='b'||chess.isGameOver())return;initEngine();if(engineReady){const elo=Number($('level').value);if(elo<1320){engine.postMessage('setoption name UCI_LimitStrength value false');engine.postMessage('setoption name Skill Level value 0')}else{engine.postMessage('setoption name UCI_LimitStrength value true');engine.postMessage('setoption name UCI_Elo value '+elo)}engine.postMessage('position fen '+chess.fen());engine.postMessage('go movetime 1200')}else{$('coach').textContent='Stockfish загружается. Подожди несколько секунд — случайные ходы вместо движка не используются.'}}
+function initEngine(){
+ if(engine)return;
+ try{
+  engine=new Worker('./engine/stockfish-nnue-16-single.js',{type:'module'});
+  engine.onerror=()=>{$('coach').textContent='Ошибка загрузки Stockfish. Обнови страницу и проверь подключение.';engineReady=false};
+  engine.onmessage=e=>{
+   const line=String(e.data);
+   if(line==='uciok'){
+    engine.postMessage('setoption name UCI_LimitStrength value true');engineReady=true;
+    if(chess.turn()==='b'&&!chess.isGameOver()){engineTask='bot';botMove()}
+    return;
+   }
+   if(line.startsWith('info')&&line.includes(' score cp ')){
+    const m=line.match(/score cp (-?\d+)/);
+    if(m){lastEval=Number(m[1]);$('evalfill').style.width=(100/(1+Math.exp(-lastEval/350)))+'%'}
+   }
+   if(line.startsWith('bestmove')){
+    const u=line.split(' ')[1];
+    if(!u||u==='(none)')return;
+    if(engineTask==='bot'&&chess.turn()==='b'&&!chess.isGameOver()){
+     chess.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});hintMove=null;redraw();return;
+    }
+    let san=u;
+    try{const temp=new Chess();temp.load(chess.fen());const m=temp.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});if(m)san=m.san}catch{}
+    if(engineTask==='analysis'){
+     const whiteEval=lastEval==null?null:(chess.turn()==='w'?lastEval:-lastEval);
+     const evalText=whiteEval==null?'оценка недоступна':(whiteEval>=0?'+':'')+(whiteEval/100).toFixed(2)+' в пользу '+(whiteEval>=0?'белых':'чёрных');
+     const advice=whiteEval==null?'Сравни лучший ход с угрозами соперника.':Math.abs(whiteEval)<50?'Позиция примерно равная. Сосредоточься на развитии и безопасности короля.':whiteEval>150?'У белых заметное преимущество. Ищи активное продолжение и не отдавай темпы.':whiteEval< -150?'У чёрных заметное преимущество. Белым стоит искать активную контригру и устранять угрозы.':'Преимущество небольшое. Улучши худшую фигуру и проверь тактические угрозы.';
+     $('coach').textContent='Лучший ход: '+san+'. Оценка: '+evalText+'. '+advice;
+    }else{
+     hintMove=u;renderBoard();$('coach').textContent='Лучший ход Stockfish: '+san+'. Стрелка показывает направление хода.';
+    }
+    engineTask='idle';
+   }
+  };
+  engine.postMessage('uci');
+ }catch(e){$('coach').textContent='Stockfish не удалось загрузить. Проверь подключение к интернету.'}
+}
+function botMove(){if(chess.turn()!=='b'||chess.isGameOver())return;engineTask='bot';initEngine();if(engineReady){const elo=Number($('level').value);if(elo<1320){engine.postMessage('setoption name UCI_LimitStrength value false');engine.postMessage('setoption name Skill Level value 0')}else{engine.postMessage('setoption name UCI_LimitStrength value true');engine.postMessage('setoption name UCI_Elo value '+elo)}engine.postMessage('position fen '+chess.fen());engine.postMessage('go movetime 1200')}else{$('coach').textContent='Stockfish загружается. Подожди несколько секунд — случайные ходы вместо движка не используются.'}}
 function reset(){chess.reset();selected=null;targets=[];hintMove=null;lastEval=null;$('evalfill').style.width='50%';$('coach').textContent='Новая партия. Ты играешь белыми.';redraw()}
 $('newgame').onclick=reset;$('flip').onclick=()=>{flipped=!flipped;renderBoard()};$('undo').onclick=()=>{if(chess.history().length){chess.undo();if(chess.turn()==='b')chess.undo();redraw()}};
 $('savegame').onclick=()=>{let pgn=chess.pgn();if(!pgn){$('coach').textContent='Сначала сделай несколько ходов.';return}games.unshift({id:Date.now(),pgn,date:new Date().toISOString(),fen:chess.fen()});persist();$('coach').textContent='Партия сохранена в библиотеку.'};
-function askEngine(command){initEngine();if(engineReady){engine.postMessage('position fen '+chess.fen());engine.postMessage(command)}else $('coach').textContent='Загружаю Stockfish. Попробуй ещё раз через несколько секунд.'}
-$('hint').onclick=()=>{hintMove=null;initEngine();if(engineReady){engine.postMessage('position fen '+chess.fen());engine.postMessage('go depth 14');$('coach').textContent='Подсказка Stockfish отмечена стрелкой на доске.'}else $('coach').textContent='Загружаю Stockfish…'};$('analyzeNow').onclick=()=>{askEngine('go depth 15');$('coach').textContent='Stockfish оценивает позицию…'};$('moves').addEventListener('click',e=>{const b=e.target.closest('[data-ply]');if(!b)return;const n=Number(b.dataset.ply),temp=new Chess();const pgn=chess.pgn();try{temp.loadPgn(pgn)}catch{}const hs=temp.history();temp.reset();for(let i=0;i<n;i++)temp.move(hs[i]);hintMove=null;renderBoard(temp);$('coach').textContent='Позиция после полухода '+n+'.'});
+function askEngine(command){engineTask='analysis';initEngine();if(engineReady){engine.postMessage('position fen '+chess.fen());engine.postMessage(command)}else $('coach').textContent='Загружаю Stockfish. Нажми «Оценить позицию» ещё раз через несколько секунд.'}
+$('hint').onclick=()=>{hintMove=null;engineTask='hint';initEngine();if(engineReady){engine.postMessage('position fen '+chess.fen());engine.postMessage('go depth 14');$('coach').textContent='Stockfish ищет лучший ход…'}else $('coach').textContent='Загружаю Stockfish. Нажми «Подсказка» ещё раз через несколько секунд.'};$('analyzeNow').onclick=()=>{askEngine('go depth 15');$('coach').textContent='Stockfish оценивает позицию…'};$('moves').addEventListener('click',e=>{const b=e.target.closest('[data-ply]');if(!b)return;const n=Number(b.dataset.ply),temp=new Chess();const pgn=chess.pgn();try{temp.loadPgn(pgn)}catch{}const hs=temp.history();temp.reset();for(let i=0;i<n;i++)temp.move(hs[i]);hintMove=null;renderBoard(temp);$('coach').textContent='Позиция после полухода '+n+'.'});
 function loadPgn(pgn){try{chess.loadPgn(pgn);startFen=chess.header().FEN||'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';history=chess.history({verbose:true});cursor=history.length;selected=null;targets=[];redraw();renderOpeningReview();$('analysisInfo').textContent='Партия загружена: '+history.length+' полуходов. Можно переходить по ходам.';setTab('analysis')}catch(e){$('analysisInfo').textContent='Не удалось прочитать PGN: '+e.message}}
 $('loadPgn').onclick=()=>loadPgn($('pgnInput').value);$('pgnFile').onchange=async e=>{let f=e.target.files[0];if(f)loadPgn(await f.text())};
 function replayAt(n){let pgn=chess.pgn();let temp=new Chess();try{temp.loadPgn(pgn)}catch{}let hs=temp.history();temp.reset();for(let i=0;i<n;i++)temp.move(hs[i]);renderBoard(temp);$('analysisInfo').textContent='Ход '+n+' из '+hs.length+' · '+temp.fen()}
