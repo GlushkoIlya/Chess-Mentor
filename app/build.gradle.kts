@@ -15,7 +15,7 @@ kotlin {
 
 android {
     namespace = "com.chessmentor"
-    compileSdk = 37
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.chessmentor"
         minSdk = 26
@@ -62,7 +62,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("fr.axl-lvy:stockfish-multiplatform-lite:0.2.0")
+    implementation("fr.axl-lvy:stockfish-multiplatform-lite:0.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
