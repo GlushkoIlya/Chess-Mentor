@@ -22,6 +22,7 @@ fun CoachPlayScreen() {
     var status by remember { mutableStateOf("Твой ход за белых. Выбери фигуру на доске.") }
     var moves by remember { mutableStateOf(listOf<String>()) }
     var lastMove by remember { mutableStateOf<String?>(null) }
+    var lastMoveLabel by remember { mutableStateOf<String?>(null) }
     var finished by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val position = remember(fen) { ChessPosition.fromFen(fen) }
@@ -30,6 +31,7 @@ fun CoachPlayScreen() {
         fen = START_FEN
         moves = emptyList()
         lastMove = null
+        lastMoveLabel = null
         thinking = false
         finished = false
         status = "Новая партия. Ты играешь белыми."
@@ -52,9 +54,13 @@ fun CoachPlayScreen() {
         }
         ChessBoard(fen, modifier = Modifier.fillMaxWidth(), enabled = !thinking && !finished && position.whiteToMove, lastMoveUci = lastMove,
             onMove = { nextFen, uci ->
+                val beforeUser = ChessPosition.fromFen(fen)
+                val playedMove = beforeUser.allLegalMoves().firstOrNull { it.uci() == uci }
+                val san = playedMove?.let { beforeUser.san(it) } ?: uci
                 fen = nextFen
-                moves = moves + uci
+                moves = moves + san
                 lastMove = uci
+                lastMoveLabel = san
                 val afterUser = ChessPosition.fromFen(nextFen)
                 if (afterUser.allLegalMoves().isEmpty()) {
                     finished = true
@@ -74,8 +80,9 @@ fun CoachPlayScreen() {
                                 val san = afterUser.san(move)
                                 val next = afterUser.play(move)
                                 fen = next.fen()
-                                moves = moves + move.uci()
+                                moves = moves + san
                                 lastMove = move.uci()
+                                lastMoveLabel = san
                                 if (next.allLegalMoves().isEmpty()) {
                                     finished = true
                                     status = if (next.isInCheck()) "Мат! Тренер победил. Последний ход: $san." else "Пат. Ничья."
@@ -91,7 +98,7 @@ fun CoachPlayScreen() {
                 }
             })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(lastMove?.let { "Последний ход: $it" } ?: "Начальная позиция", style = MaterialTheme.typography.labelMedium)
+            Text(lastMoveLabel?.let { "Последний ход: $it" } ?: "Начальная позиция", style = MaterialTheme.typography.labelMedium)
             Text("${moves.size / 2 + 1}…", style = MaterialTheme.typography.labelMedium)
         }
         ElevatedCard(Modifier.fillMaxWidth()) {
