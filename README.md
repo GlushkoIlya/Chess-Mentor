@@ -1,22 +1,39 @@
 # Chess Mentor
 
-Android chess-training app for Chess.com account **ilgluss** with optional Lichess import.
+Бесплатный Android-тренер по шахматам. Основной интерфейс — на русском языке.
 
-## Current implementation
-- Kotlin + Jetpack Compose Android app.
-- Room database for imported games and PGN.
-- Chess.com PubAPI archive import for `ilgluss`.
-- Lichess public PGN export; enter your Lichess username in the app.
-- WorkManager periodic sync (12-hour interval) and manual sync.
-- Duplicate-safe storage using stable game IDs.
+## Уже реализовано
+- Kotlin + Jetpack Compose.
+- Локальная база Room для хранения партий и PGN.
+- Импорт публичных партий Chess.com для аккаунта `ilgluss`.
+- Необязательный импорт публичных партий Lichess (имя пользователя задаётся в приложении).
+- Ручная синхронизация и фоновая синхронизация WorkManager (примерно раз в 12 часов; Android может сдвигать запуск).
+- Очередь повторения собственных партий с локальным интервальным расписанием.
+- Оценка повторения: «Снова», «Трудно», «Хорошо», «Легко».
+- Миграция базы данных с версии 1 на 2 без удаления уже импортированных партий.
+- GitHub Actions собирает debug APK при push в `main`.
 
-## Build
-GitHub Actions builds a debug APK on every push to `main`. Download it from the Actions run's Artifacts section.
-You can also open the project in Android Studio and run the `app` configuration.
+## Текущий этап и ограничения
+Очередь повторения сейчас планирует повторный просмотр **целой партии**, а не отдельных критических позиций. Она работает офлайн после импорта PGN. Это базовая реализация интервального повторения, не замена анализу движком.
 
-## Current limitations
-This is the import/storage milestone. Stockfish analysis, tactical motif classification, adaptive sparring and spaced-repetition training are the next milestones and are not yet represented as completed features.
-The public Chess.com API cache may update no more frequently than every 12 hours. Android may delay periodic background work. Only publicly accessible games are imported.
+Пока не реализованы и не должны считаться готовыми:
+- встроенный Stockfish и анализ каждого хода;
+- автоматическое определение тактических/позиционных слабостей;
+- генерация задач из критических позиций;
+- доска для воспроизведения ходов и полноценная игра против адаптивного ИИ;
+- голосовые объяснения.
 
-## Architecture
-Public APIs → sync worker → normalized PGN → Room → Stockfish analysis → weakness model → spaced repetition → adaptive sparring.
+## План разработки
+1. Встроить Stockfish для локального анализа на устройстве.
+2. Научиться находить критические ходы и классифицировать ошибки.
+3. Создавать карточки повторения для конкретных позиций, а не только партий.
+4. Добавить интерактивную шахматную доску, задачи и подробные объяснения.
+5. Реализовать адаптивного соперника и офлайн-статистику прогресса.
+
+## Сборка
+Открой вкладку Actions репозитория и скачай артефакт `chess-mentor-debug-apk` из успешного workflow run. Для установки debug APK на Android может потребоваться разрешить установку приложений из выбранного источника.
+
+## Архитектура
+Chess.com / Lichess → импорт PGN → Room → локальная очередь повторения → (следующий этап) Stockfish → позиционные ошибки → персональные упражнения → адаптивная игра.
+
+Импортируются только публично доступные партии. API Chess.com может обновлять архивы с задержкой.
