@@ -43,7 +43,7 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
         }
         Text(game.white + " — " + game.black, style = MaterialTheme.typography.titleLarge)
         Text(game.source + " · " + game.timeControl, style = MaterialTheme.typography.bodySmall)
-        ChessBoard(currentFen, modifier = Modifier.fillMaxWidth(), enabled = false)
+        ChessBoard(currentFen, modifier = Modifier.fillMaxWidth(), enabled = false, lastMoveUci = currentMove?.uci)
         ElevatedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (currentMove == null) "Начальная позиция" else "Ход $plyIndex · ${currentMove.san} · ${currentMove.uci}",
