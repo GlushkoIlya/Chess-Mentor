@@ -99,7 +99,7 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Ключевые моменты", style = MaterialTheme.typography.titleMedium)
                     Text("Найдено ходов для разбора: ${mistakes.size}", style = MaterialTheme.typography.bodyMedium)
-                    mistakes.take(12).forEach { item ->
+                    mistakes.forEach { item ->
                         val side = if (item.index % 2 == 1) game.white else game.black
                         OutlinedButton(onClick = {
                             plyIndex = item.index
@@ -120,7 +120,12 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Ход ${diagnosis.index}: ${diagnosis.label}", style = MaterialTheme.typography.titleMedium)
-                        Text("Сыграно: ${diagnosis.san} · Лучший кандидат: ${diagnosis.bestMove ?: "не найден"}")
+                        Text("Сыграно: ${diagnosis.san} · Лучший ход: ${diagnosis.bestMove ?: "не найден"}")
+                        Text("Оценка Stockfish: ${formatEval(diagnosis.evalBefore)} → ${formatEval(diagnosis.evalAfter)}",
+                            style = MaterialTheme.typography.labelLarge)
+                        Text("Потеря оценки на этом ходу: ${formatPawnsUi(diagnosis.swing)} пешки",
+                            color = if (diagnosis.swing >= 100) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelMedium)
                         Text(diagnosis.explanation)
                         Text("Попробуй найти более сильное продолжение:", style = MaterialTheme.typography.labelLarge)
                         key(plyIndex, trialReset) {
@@ -142,3 +147,13 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+
+private fun formatEval(cp: Int): String {
+    val pawns = cp / 100.0
+    val sign = if (pawns > 0) "+" else ""
+    return sign + String.format(java.util.Locale.US, "%.2f", pawns)
+}
+
+private fun formatPawnsUi(cp: Int): String =
+    String.format(java.util.Locale.US, "%.2f", cp / 100.0)
