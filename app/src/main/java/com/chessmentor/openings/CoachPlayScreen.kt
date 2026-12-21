@@ -69,7 +69,7 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("Игра с тренером", style = MaterialTheme.typography.headlineMedium)
-        Text("Сыграй полноценную партию. После твоего хода тренер ответит, а в конце разберёт ключевые моменты.",
+        Text("Сыграй полноценную партию против Stockfish. Партия сохранится автоматически; затем открой её во вкладке «Разбор», чтобы найти ошибки и попробовать лучшие ходы.",
             style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
@@ -92,7 +92,7 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
                 if (afterUser.allLegalMoves().isEmpty()) {
                     finished = true
                     val userWon = afterUser.isInCheck()
-                    status = if (userWon) "Мат! Ты победил тренера." else "Пат. Ничья."
+                    status = (if (userWon) "Мат! Ты победил тренера." else "Пат. Ничья.") + " Партия сохранена — смотри вкладку «Разбор»."
                     saveGame(if (userWon) "1-0" else "1/2-1/2", if (userWon) "Победа" else "Ничья")
                 } else {
                     thinking = true
@@ -115,7 +115,7 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
                                 if (next.allLegalMoves().isEmpty()) {
                                     finished = true
                                     val botWon = next.isInCheck()
-                                    status = if (botWon) "Мат! Тренер победил. Последний ход: $san." else "Пат. Ничья."
+                                    status = (if (botWon) "Мат! Тренер победил. Последний ход: $san." else "Пат. Ничья.") + " Партия сохранена — смотри вкладку «Разбор»."
                                     saveGame(if (botWon) "0-1" else "1/2-1/2", if (botWon) "Поражение" else "Ничья")
                                 } else status = "Тренер сыграл $san. Твой ход."
                             }
