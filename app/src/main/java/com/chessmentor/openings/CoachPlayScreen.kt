@@ -58,7 +58,7 @@ fun CoachPlayScreen() {
                 val afterUser = ChessPosition.fromFen(nextFen)
                 if (afterUser.allLegalMoves().isEmpty()) {
                     finished = true
-                    status = "Партия завершена. Можно начать новую."
+                    status = if (afterUser.isInCheck()) "Мат! Ты победил тренера." else "Пат. Ничья."
                 } else {
                     thinking = true
                     status = "Тренер анализирует позицию…"
@@ -78,7 +78,7 @@ fun CoachPlayScreen() {
                                 lastMove = move.uci()
                                 if (next.allLegalMoves().isEmpty()) {
                                     finished = true
-                                    status = "Партия завершена. Последний ход тренера: $san."
+                                    status = if (next.isInCheck()) "Мат! Тренер победил. Последний ход: $san." else "Пат. Ничья."
                                 } else status = "Тренер сыграл $san. Твой ход."
                             }
                         } catch (e: Exception) {
