@@ -18,7 +18,8 @@ private const val START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQk
 @Composable
 fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
     var fen by remember { mutableStateOf(START_FEN) }
-    var depth by remember { mutableIntStateOf(2) }
+    var elo by remember { mutableIntStateOf(1800) }
+    var levelMenuExpanded by remember { mutableStateOf(false) }
     var thinking by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Твой ход за белых. Выбери фигуру на доске.") }
     var moves by remember { mutableStateOf(listOf<String>()) }
@@ -35,8 +36,7 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
     fun saveGame(pgnResult: String, resultLabel: String) {
         if (moves.isEmpty() || savedGameId != null) return
         val now = System.currentTimeMillis()
-        val elo = when (depth) { 1 -> 1320; 2 -> 1800; else -> 2500 }
-        val level = when (depth) { 1 -> "Начинающий"; 2 -> "Клубный"; else -> "Сильный" }
+        val level = "$elo ЭЛО"
         val date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd"))
         val movetext = moves.chunked(2).mapIndexed { index, pair -> "${index + 1}. " + pair.joinToString(" ") }.joinToString(" ")
         val pgn = """
@@ -108,7 +108,6 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
                     status = "Тренер анализирует позицию…"
                     scope.launch {
                         try {
-                            val elo = when (depth) { 1 -> 1320; 2 -> 1800; else -> 2500 }
                             val bestUci = withContext(Dispatchers.Default) { StockfishCoach.bestMove(nextFen, elo) }
                             val move = afterUser.allLegalMoves().firstOrNull { it.uci() == bestUci }
                             if (move == null) {
@@ -144,13 +143,21 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
         ElevatedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(status, style = MaterialTheme.typography.bodyMedium)
-                Text("Сила соперника", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(1 to "Начинающий", 2 to "Клубный", 3 to "Сильный").forEach { (d, name) ->
-                        FilterChip(selected = depth == d, onClick = { if (moves.isEmpty()) depth = d },
-                            enabled = moves.isEmpty() && !thinking, label = { Text(name) })
+                Text("Рейтинг соперника", style = MaterialTheme.typography.labelLarge)
+                Box {
+                    OutlinedButton(onClick = { levelMenuExpanded = true }, enabled = moves.isEmpty() && !thinking) {
+                        Text("$elo ЭЛО")
+                    }
+                    DropdownMenu(expanded = levelMenuExpanded, onDismissRequest = { levelMenuExpanded = false }) {
+                        (400..3100 step 100).forEach { rating ->
+                            DropdownMenuItem(text = { Text("$rating ЭЛО") }, onClick = {
+                                elo = rating
+                                levelMenuExpanded = false
+                            })
+                        }
                     }
                 }
+                if (elo < 1320) Text("На уровнях ниже 1320 используется минимальная сила Stockfish.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (moves.isNotEmpty()) {
                     Text("Ходов сыграно: ${moves.size}", style = MaterialTheme.typography.labelSmall)
                     Text(moves.chunked(2).mapIndexed { i, pair ->
