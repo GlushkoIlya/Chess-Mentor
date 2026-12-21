@@ -30,6 +30,12 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
     val currentFen = if (plyIndex == 0) replay.startFen else replay.plies[plyIndex - 1].fen
     val currentMove = if (plyIndex == 0) null else replay.plies[plyIndex - 1]
     val diagnosis = analysis?.getOrNull(plyIndex - 1)
+    val currentEval = when {
+        analysis == null -> null
+        plyIndex == 0 -> analysis?.firstOrNull()?.evalBefore
+        else -> analysis?.getOrNull(plyIndex - 1)?.evalAfter
+    }
+    val whiteAdvantage = currentEval?.let { (1.0 / (1.0 + kotlin.math.exp(-it / 350.0))).toFloat().coerceIn(0.02f, 0.98f) }
     val mistakes = analysis?.filter { it.swing >= 50 }.orEmpty()
 
     Column(
@@ -44,6 +50,30 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
         Text(game.white + " — " + game.black, style = MaterialTheme.typography.titleLarge)
         Text(game.source + " · " + game.timeControl, style = MaterialTheme.typography.bodySmall)
         ChessBoard(currentFen, modifier = Modifier.fillMaxWidth(), enabled = false, lastMoveUci = currentMove?.uci)
+        if (currentEval != null && whiteAdvantage != null) {
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Оценка позиции", style = MaterialTheme.typography.labelMedium)
+                        Text(formatEval(currentEval), style = MaterialTheme.typography.titleMedium)
+                    }
+                    LinearProgressIndicator(
+                        progress = { whiteAdvantage },
+                        modifier = Modifier.fillMaxWidth().height(10.dp),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    Text(
+                        when {
+                            currentEval >= 150 -> "Преимущество белых"
+                            currentEval <= -150 -> "Преимущество чёрных"
+                            else -> "Позиция примерно равная"
+                        },
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        }
         ElevatedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (currentMove == null) "Начальная позиция" else "Ход $plyIndex · ${currentMove.san} · ${currentMove.uci}",
