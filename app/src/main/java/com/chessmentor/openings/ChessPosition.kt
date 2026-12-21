@@ -159,8 +159,10 @@ class ChessPosition private constructor(
 
     private fun addPawnMove(out: MutableList<ChessMove>, from: Int, to: Int) {
         val lastRank = if (whiteToMove) 7 else 0
-        if (to / 8 == lastRank) out += ChessMove(from, to, if (whiteToMove) 'Q' else 'q')
-        else out += ChessMove(from, to)
+        if (to / 8 == lastRank) {
+            val promotions = if (whiteToMove) listOf('Q', 'R', 'B', 'N') else listOf('q', 'r', 'b', 'n')
+            promotions.forEach { out += ChessMove(from, to, it) }
+        } else out += ChessMove(from, to)
     }
 
     private fun addStep(out: MutableList<ChessMove>, from: Int, file: Int, rank: Int) {
