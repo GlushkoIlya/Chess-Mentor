@@ -74,6 +74,49 @@ class ChessPosition private constructor(
 
     fun allLegalMoves(): List<ChessMove> = legalMoves()
 
+    fun san(move: ChessMove): String {
+        require(move in legalMoves(move.from)) { "Недопустимый ход" }
+        val piece = board[move.from] ?: error("Нет фигуры на исходной клетке")
+        if (move.castle) return if (move.to > move.from) "O-O" else "O-O-O"
+        val capture = board[move.to] != null || move.enPassant
+        val alternatives = legalMoves().filter {
+            it.from != move.from && it.to == move.to &&
+                board[it.from]?.lowercaseChar() == piece.lowercaseChar()
+        }
+        val text = buildString {
+            if (piece.lowercaseChar() != 'p') {
+                append(piece.uppercaseChar())
+                if (alternatives.isNotEmpty()) {
+                    val sameFile = alternatives.any { it.from % 8 == move.from % 8 }
+                    val sameRank = alternatives.any { it.from / 8 == move.from / 8 }
+                    when {
+                        !sameFile -> append('a' + move.from % 8)
+                        !sameRank -> append('1' + move.from / 8)
+                        else -> { append('a' + move.from % 8); append('1' + move.from / 8) }
+                    }
+                }
+            } else if (capture) append('a' + move.from % 8)
+            if (capture) append('x')
+            append(squareName(move.to))
+            move.promotion?.let { append('=').append(it.uppercaseChar()) }
+        }
+        val next = applyUnchecked(move)
+        val enemyKing = next.board.indexOf(if (whiteToMove) 'k' else 'K')
+        if (enemyKing >= 0 && next.isAttacked(enemyKing, byWhite = whiteToMove)) {
+            return text + if (next.legalMoves().isEmpty()) "#" else "+"
+        }
+        return text
+    }
+
+    fun moveFromSan(token: String): ChessMove? {
+        val normalized = token.trim().replace('0', 'O').replace(Regex("[!?]+$"), "")
+            .removeSuffix("e.p.").trim()
+        val target = normalized.removeSuffix("+").removeSuffix("#")
+        return legalMoves().firstOrNull { candidate ->
+            san(candidate).removeSuffix("+").removeSuffix("#") == target
+        }
+    }
+
     private fun pseudoMoves(from: Int? = null): List<ChessMove> {
         val result = mutableListOf<ChessMove>()
         val indices = if (from == null) 0..63 else from..from
