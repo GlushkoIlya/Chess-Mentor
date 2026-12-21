@@ -1,5 +1,5 @@
-const CACHE='chess-mentor-web-v2';
-const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'];
+const CACHE='chess-mentor-web-v3';
+const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./engine/stockfish-loader.js'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(SHELL);await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{
