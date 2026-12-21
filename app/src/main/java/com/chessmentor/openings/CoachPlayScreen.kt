@@ -1,0 +1,118 @@
+package com.chessmentor.openings
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+@Composable
+fun CoachPlayScreen() {
+    var fen by remember { mutableStateOf(START_FEN) }
+    var depth by remember { mutableIntStateOf(2) }
+    var thinking by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Твой ход за белых. Выбери фигуру на доске.") }
+    var moves by remember { mutableStateOf(listOf<String>()) }
+    var lastMove by remember { mutableStateOf<String?>(null) }
+    var finished by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val position = remember(fen) { ChessPosition.fromFen(fen) }
+
+    fun newGame() {
+        fen = START_FEN
+        moves = emptyList()
+        lastMove = null
+        thinking = false
+        finished = false
+        status = "Новая партия. Ты играешь белыми."
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Игра с тренером", style = MaterialTheme.typography.headlineMedium)
+        Text("Сыграй полноценную партию. После твоего хода тренер ответит, а в конце разберёт ключевые моменты.",
+            style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("Тренер · чёрные", style = MaterialTheme.typography.titleMedium)
+                Text(if (thinking) "Думает…" else "Офлайн · компьютер", style = MaterialTheme.typography.labelSmall)
+            }
+            AssistChip(onClick = {}, label = { Text(if (thinking) "Ход тренера" else "Твой ход") })
+        }
+        ChessBoard(fen, modifier = Modifier.fillMaxWidth(), enabled = !thinking && !finished && position.whiteToMove,
+            onMove = { nextFen, uci ->
+                fen = nextFen
+                moves = moves + uci
+                lastMove = uci
+                val afterUser = ChessPosition.fromFen(nextFen)
+                if (afterUser.allLegalMoves().isEmpty()) {
+                    finished = true
+                    status = "Партия завершена. Можно начать новую."
+                } else {
+                    thinking = true
+                    status = "Тренер анализирует позицию…"
+                    scope.launch {
+                        val response = withContext(Dispatchers.Default) {
+                            CoachEngine.bestMove(afterUser, depth)
+                        }
+                        if (response == null) {
+                            finished = true
+                            status = "Мат или пат. Партия завершена."
+                        } else {
+                            val san = afterUser.san(response.move)
+                            val next = afterUser.play(response.move)
+                            fen = next.fen()
+                            moves = moves + response.move.uci()
+                            lastMove = response.move.uci()
+                            val nextMoves = next.allLegalMoves()
+                            if (nextMoves.isEmpty()) {
+                                finished = true
+                                status = "Партия завершена. Последний ход тренера: $san."
+                            } else {
+                                status = "Тренер сыграл $san. Твой ход."
+                            }
+                        }
+                        thinking = false
+                    }
+                }
+            })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(lastMove?.let { "Последний ход: $it" } ?: "Начальная позиция", style = MaterialTheme.typography.labelMedium)
+            Text("${moves.size / 2 + 1}…", style = MaterialTheme.typography.labelMedium)
+        }
+        ElevatedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(status, style = MaterialTheme.typography.bodyMedium)
+                Text("Сила соперника", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1 to "Начинающий", 2 to "Клубный", 3 to "Сильный").forEach { (d, name) ->
+                        FilterChip(selected = depth == d, onClick = { if (moves.isEmpty()) depth = d },
+                            enabled = moves.isEmpty() && !thinking, label = { Text(name) })
+                    }
+                }
+                if (moves.isNotEmpty()) {
+                    Text("Ходов сыграно: ${moves.size}", style = MaterialTheme.typography.labelSmall)
+                    Text(moves.chunked(2).mapIndexed { i, pair ->
+                        "${i + 1}. " + pair.joinToString(" ")
+                    }.joinToString("  "), style = MaterialTheme.typography.bodySmall)
+                }
+                Button(onClick = { newGame() }, enabled = !thinking, modifier = Modifier.fillMaxWidth()) {
+                    Text("Новая партия")
+                }
+            }
+        }
+        Text("Управление: коснись фигуры, затем клетки назначения. Легальные ходы подсвечиваются на доске.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
