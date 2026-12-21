@@ -138,12 +138,12 @@ async function importGames(site,user,onProgress=()=>{}){
   const base='https://api.chess.com/pub/player/'+encodeURIComponent(clean)+'/games/archives';
   const archiveData=await fetchJsonRetry(base),archives=archiveData.archives||[];
   if(!archives.length)throw new Error('Chess.com не вернул архивы. Проверь публичный никнейм аккаунта.');
-  const recent=archives.slice(-24),all=[];
+  const recent=archives,all=[];
   for(let i=0;i<recent.length;i++){
    const month=await fetchJsonRetry(recent[i]);
    for(const game of (month.games||[]))if(game.pgn)all.push({pgn:game.pgn,date:game.end_time?new Date(game.end_time*1000).toISOString():new Date().toISOString()});
    onProgress(i+1,recent.length,all.length);
-   if(i<recent.length-1)await wait(350);
+   if(i<recent.length-1)await wait(250);
   }
   return {games:all,months:recent.length,totalMonths:archives.length};
  }
@@ -171,7 +171,7 @@ $('sync').onclick=async()=>{
     games.unshift({id:Date.now()+Math.random(),pgn,date:item.date||new Date().toISOString(),source:site});
     added++;siteAdded++;
    }
-   details.push((site==='chesscom'?'Chess.com':'Lichess')+': '+siteAdded+' новых из '+result.games.length+(site==='chesscom'?' партий за '+result.months+' последних месяцев':''));
+   details.push((site==='chesscom'?'Chess.com':'Lichess')+': '+siteAdded+' новых из '+result.games.length+(site==='chesscom'?' партий за все '+result.months+' доступных месяцев':''));
   }
   persist();
   $('syncStatus').textContent=details.length?details.join(' · ')+'. Всего новых: '+added+'. В библиотеке: '+games.length+'.':'Введи никнейм Chess.com или Lichess.';
