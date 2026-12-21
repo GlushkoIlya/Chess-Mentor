@@ -15,7 +15,7 @@ kotlin {
 
 android {
     namespace = "com.chessmentor"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.chessmentor"
         minSdk = 26
