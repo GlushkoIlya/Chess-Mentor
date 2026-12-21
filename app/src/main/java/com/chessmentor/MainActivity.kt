@@ -130,9 +130,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                        }
-                    } else {
-                        OpeningTrainingScreen(prefs)
+                        } else {
+                            OpeningTrainingScreen(prefs)
                     }
                 }
             }
