@@ -30,7 +30,7 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
     val currentFen = if (plyIndex == 0) "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" else replay.plies[plyIndex - 1].fen
     val currentMove = if (plyIndex == 0) null else replay.plies[plyIndex - 1]
     val diagnosis = analysis?.getOrNull(plyIndex - 1)
-    val mistakes = analysis?.filter { it.swing >= 100 }.orEmpty()
+    val mistakes = analysis?.filter { it.swing >= 50 }.orEmpty()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
