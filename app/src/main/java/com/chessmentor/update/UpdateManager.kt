@@ -14,8 +14,12 @@ import java.util.concurrent.TimeUnit
 
 data class AppUpdate(val version: String, val apkUrl: String)
 
+class NoPublishedReleaseException : Exception(
+    "Пока нет опубликованного APK-релиза. Проверка обновлений заработает после публикации подписанного релиза."
+)
+
 object UpdateManager {
-    private const val RELEASES_URL = "https://api.github.com/repos/GlushkoIlya/Chess-Mentor/releases/latest"
+    private const val RELEASES_URL = "https://api.github.com/repos/GlushkoIlya/Chess-Mentor/releases?per_page=20"
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -28,15 +32,24 @@ object UpdateManager {
             .header("User-Agent", "ChessMentorAndroid")
             .build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("GitHub вернул HTTP ${response.code}")
-            val release = JSONObject(response.body?.string().orEmpty())
+            if (!response.isSuccessful) {
+                if (response.code == 404) throw NoPublishedReleaseException()
+                error("GitHub вернул HTTP \${response.code}")
+            }
+            val releases = org.json.JSONArray(response.body?.string().orEmpty())
+            val release = (0 until releases.length())
+                .map { releases.getJSONObject(it) }
+                .firstOrNull { !it.optBoolean("draft") && !it.optBoolean("prerelease") }
+                ?: throw NoPublishedReleaseException()
             val version = release.optString("tag_name").removePrefix("v")
             val apkUrl = release.optJSONArray("assets")
                 ?.let { assets -> (0 until assets.length()).map { assets.getJSONObject(it) } }
                 ?.firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
                 ?.optString("browser_download_url")
                 .orEmpty()
-            if (version.isBlank() || apkUrl.isBlank()) error("В последнем релизе пока нет APK")
+            if (version.isBlank() || apkUrl.isBlank()) {
+                error("В последнем опубликованном релизе нет APK. Проверь страницу GitHub Releases.")
+            }
             val current = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
             if (isNewer(version, current)) AppUpdate(version, apkUrl) else null
         }
@@ -47,7 +60,7 @@ object UpdateManager {
             .header("User-Agent", "ChessMentorAndroid").build()
         val file = File(context.cacheDir, "chess-mentor-update.apk")
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("Не удалось скачать APK: HTTP ${response.code}")
+            if (!response.isSuccessful) error("Не удалось скачать APK: HTTP \${response.code}")
             val body = response.body ?: error("Пустой файл обновления")
             body.byteStream().use { input ->
                 file.outputStream().use { output -> input.copyTo(output) }
@@ -57,7 +70,7 @@ object UpdateManager {
             file.delete()
             error("Скачанный APK повреждён или слишком мал")
         }
-        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        FileProvider.getUriForFile(context, "\${context.packageName}.fileprovider", file)
     }
 
     fun install(context: Context, apkUri: Uri) {
