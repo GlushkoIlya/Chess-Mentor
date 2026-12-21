@@ -50,6 +50,8 @@ fun ChessBoard(
     }
     val legalTargets = remember(legalMoves) { legalMoves.map { it.to }.toSet() }
     val previousSquares = remember(lastMoveUci) { lastMoveUci?.takeIf { it.length >= 4 }?.let { setOf(parseSquare(it.substring(0, 2)), parseSquare(it.substring(2, 4))) }.orEmpty() }
+    val checkedKingSquare = remember(position) { if (position.isInCheck()) position.board.indexOf(if (position.whiteToMove) 'K' else 'k') else -1 }
+    val checkmate = remember(position, checkedKingSquare) { checkedKingSquare >= 0 && position.allLegalMoves().isEmpty() }
 
     Box(
         modifier = modifier.fillMaxWidth().aspectRatio(1f)
@@ -70,6 +72,7 @@ fun ChessBoard(
                     Box(
                         modifier = Modifier.weight(1f).fillMaxHeight()
                             .background(if (isSelected) SelectedSquare else if (squareIndex in previousSquares) PreviousMove else if (isLight) LightSquare else DarkSquare)
+                            
                             .clickable(enabled = enabled) {
                                 val current = selected
                                 if (current != null && squareIndex in legalTargets) {
@@ -123,6 +126,11 @@ fun ChessBoard(
                             },
                         contentAlignment = Alignment.Center
                     ) {
+                        if (squareIndex == checkedKingSquare) {
+                            Box(Modifier.fillMaxSize().padding(2.dp)
+                                .background(if (checkmate) Color(0x66B00020) else Color(0x55E53935))
+                                .border(if (checkmate) 4.dp else 3.dp, if (checkmate) Color(0xFFE53955) else Color(0xB8E53935)))
+                        }
                         if (isTarget && piece == null) {
                             Box(Modifier.size(12.dp).background(LegalDot, CircleShape))
                         } else if (isTarget) {
