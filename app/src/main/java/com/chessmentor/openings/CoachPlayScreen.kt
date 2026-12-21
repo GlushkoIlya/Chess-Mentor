@@ -50,7 +50,7 @@ fun CoachPlayScreen() {
             }
             AssistChip(onClick = {}, label = { Text(if (thinking) "Ход тренера" else "Твой ход") })
         }
-        ChessBoard(fen, modifier = Modifier.fillMaxWidth(), enabled = !thinking && !finished && position.whiteToMove,
+        ChessBoard(fen, modifier = Modifier.fillMaxWidth(), enabled = !thinking && !finished && position.whiteToMove, lastMoveUci = lastMove,
             onMove = { nextFen, uci ->
                 fen = nextFen
                 moves = moves + uci
