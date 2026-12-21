@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chessmentor.data.AppDatabase
 import com.chessmentor.data.GameEntity
 import com.chessmentor.data.ReviewTaskEntity
+import com.chessmentor.openings.OpeningTrainingScreen
 import com.chessmentor.sync.SyncScheduler
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
@@ -72,6 +73,11 @@ class MainActivity : ComponentActivity() {
                                 onClick = { selectedTab = 1 },
                                 label = { Text("Повторение (${dueTasks.size})") }
                             )
+                            FilterChip(
+                                selected = selectedTab == 2,
+                                onClick = { selectedTab = 2 },
+                                label = { Text("Дебюты") }
+                            )
                         }
                         if (selectedTab == 0) {
                             Text("Добавляй завершённые партии в очередь повторения и возвращайся к ним по расписанию.")
@@ -99,7 +105,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                        } else {
+                        } else if (selectedTab == 1) {
                             Text("Повторяй партии без интернета. После просмотра оцени, насколько легко было вспомнить ключевые моменты.")
                             if (dueTasks.isEmpty()) {
                                 ElevatedCard(Modifier.fillMaxWidth()) {
@@ -125,6 +131,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    } else {
+                        OpeningTrainingScreen(prefs)
                     }
                 }
             }
