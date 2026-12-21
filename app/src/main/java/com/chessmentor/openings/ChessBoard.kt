@@ -61,7 +61,7 @@ fun ChessBoard(
                                 text = pieceGlyph(piece),
                                 fontSize = 30.sp,
                                 lineHeight = 32.sp,
-                                color = if (piece.isUpperCase()) Color(0xFFFFFEF5) else Color(0xFF171717),
+                                color = Color(0xFF171717),
                                 fontWeight = FontWeight.Normal
                             )
                         }
@@ -101,12 +101,8 @@ private fun parseFenBoard(fen: String): List<List<Char?>> {
     }.reversed()
 }
 
-private fun pieceGlyph(piece: Char): String = when (piece.lowercaseChar()) {
-    'k' -> "♚"
-    'q' -> "♛"
-    'r' -> "♜"
-    'b' -> "♝"
-    'n' -> "♞"
-    'p' -> "♟"
+private fun pieceGlyph(piece: Char): String = when (piece) {
+    'K' -> "♔"; 'Q' -> "♕"; 'R' -> "♖"; 'B' -> "♗"; 'N' -> "♘"; 'P' -> "♙"
+    'k' -> "♚"; 'q' -> "♛"; 'r' -> "♜"; 'b' -> "♝"; 'n' -> "♞"; 'p' -> "♟"
     else -> ""
 }
