@@ -5,7 +5,7 @@ import sys
 import urllib.error
 import urllib.request
 BASE = "https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/"
-FILES = ("stockfish-nnue-16-single.js", "stockfish-nnue-16-single.wasm", "stockfish-nnue-16-single.nnue")
+FILES = ("stockfish-nnue-16-single.js", "stockfish-nnue-16-single.wasm", "nn-5af11540bbfe.nnue")
 def main() -> int:
     target = Path(__file__).resolve().parent.parent / "web" / "engine"
     target.mkdir(parents=True, exist_ok=True)
