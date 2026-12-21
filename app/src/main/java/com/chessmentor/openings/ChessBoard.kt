@@ -13,13 +13,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-private val LightSquare = Color(0xFFF0D9B5)
-private val DarkSquare = Color(0xFFB58863)
-private val SelectedSquare = Color(0xFFBACA44)
+private val LightSquare = Color(0xFFF0F0DD)
+private val DarkSquare = Color(0xFF769656)
+private val SelectedSquare = Color(0xFFF6F669)
+private val PreviousMove = Color(0x80F6F669)
 private val LegalDot = Color(0x80505050)
 
 @Composable
@@ -28,6 +33,7 @@ fun ChessBoard(
     modifier: Modifier = Modifier,
     flipped: Boolean = false,
     enabled: Boolean = true,
+    lastMoveUci: String? = null,
     onSquareSelected: ((String) -> Unit)? = null,
     onMove: ((newFen: String, uci: String) -> Unit)? = null
 ) {
@@ -37,6 +43,7 @@ fun ChessBoard(
         selected?.let { from -> position.legalMoves(from) } ?: emptyList()
     }
     val legalTargets = remember(legalMoves) { legalMoves.map { it.to }.toSet() }
+    val previousSquares = remember(lastMoveUci) { lastMoveUci?.takeIf { it.length >= 4 }?.let { setOf(parseSquare(it.substring(0, 2)), parseSquare(it.substring(2, 4))) }.orEmpty() }
 
     Column(
         modifier = modifier.fillMaxWidth().aspectRatio(1f)
@@ -55,7 +62,7 @@ fun ChessBoard(
                     val isTarget = squareIndex in legalTargets
                     Box(
                         modifier = Modifier.weight(1f).fillMaxHeight()
-                            .background(if (isSelected) SelectedSquare else if (isLight) LightSquare else DarkSquare)
+                            .background(if (isSelected) SelectedSquare else if (squareIndex in previousSquares) PreviousMove else if (isLight) LightSquare else DarkSquare)
                             .clickable(enabled = enabled) {
                                 val current = selected
                                 if (current != null && squareIndex in legalTargets) {
@@ -80,13 +87,15 @@ fun ChessBoard(
                             Box(Modifier.fillMaxSize().padding(2.dp).border(3.dp, LegalDot, CircleShape))
                         }
                         if (piece != null) {
-                            Text(pieceGlyph(piece), fontSize = 31.sp, lineHeight = 33.sp,
-                                color = Color(0xFF171717), fontWeight = FontWeight.Normal)
+                            Text(pieceGlyph(piece), fontSize = 34.sp, lineHeight = 36.sp,
+                                color = if (piece.isUpperCase()) Color(0xFFFAFAF6) else Color(0xFF20251D),
+                                fontWeight = FontWeight.Normal, fontFamily = FontFamily.Serif,
+                                style = TextStyle(shadow = Shadow(color = if (piece.isUpperCase()) Color(0xFF353535) else Color(0xFFEEEEEE), offset = Offset(1.2f, 1.8f), blurRadius = 1.5f)))
                         }
                         if (displayCol == 0) {
                             Text((rank + 1).toString(),
                                 Modifier.align(Alignment.TopStart).padding(start = 2.dp, top = 1.dp),
-                                fontSize = 8.sp, color = if (isLight) DarkSquare else LightSquare)
+                                fontSize = 8.sp, color = if (isLight) Color(0xFF769656) else Color(0xFFF0F0DD))
                         }
                         if (displayRow == 7) {
                             Text(('a' + file).toString(),
