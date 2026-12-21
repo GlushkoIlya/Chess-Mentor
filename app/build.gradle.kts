@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+
+val stableSigningReady = listOf("ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD")
+    .all { !System.getenv(it).isNullOrBlank() }
 android {
     namespace = "com.chessmentor"
     compileSdk = 35
@@ -15,16 +18,21 @@ android {
         versionName = "0.4.0"
     }
     signingConfigs {
-        create("release") {
-            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "release-keystore.jks")
-            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        if (stableSigningReady) {
+            create("stable") {
+                storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH")!!)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
         }
     }
     buildTypes {
+        getByName("debug") {
+            if (stableSigningReady) signingConfig = signingConfigs.getByName("stable")
+        }
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            if (stableSigningReady) signingConfig = signingConfigs.getByName("stable")
             isMinifyEnabled = false
         }
     }
