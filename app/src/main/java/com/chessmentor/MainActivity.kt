@@ -20,6 +20,7 @@ import com.chessmentor.data.AppDatabase
 import com.chessmentor.data.GameEntity
 import com.chessmentor.data.ReviewTaskEntity
 import com.chessmentor.openings.OpeningTrainingScreen
+import com.chessmentor.openings.GameReplayScreen
 import com.chessmentor.sync.SyncScheduler
 import com.chessmentor.update.AppUpdate
 import com.chessmentor.update.UpdateManager
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
                 val games by db.games().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
                 val tasks by db.reviewTasks().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
                 var tab by remember { mutableIntStateOf(0) }
+                var openedGame by remember { mutableStateOf<GameEntity?>(null) }
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     topBar = {
@@ -75,12 +77,17 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         when (tab) {
-                            0 -> GamesScreen(games, tasks, onSync = { SyncScheduler.syncNow(this@MainActivity) }, onReview = { game ->
-                                lifecycleScope.launch(Dispatchers.IO) {
-                                    val now = System.currentTimeMillis()
-                                    db.reviewTasks().insert(ReviewTaskEntity(gameId = game.id, dueAt = now, createdAt = now))
-                                }
-                            })
+                            0 -> if (openedGame != null) {
+                                GameReplayScreen(openedGame!!) { openedGame = null }
+                            } else {
+                                GamesScreen(games, tasks, onSync = { SyncScheduler.syncNow(this@MainActivity) },
+                                    onOpen = { openedGame = it }, onReview = { game ->
+                                        lifecycleScope.launch(Dispatchers.IO) {
+                                            val now = System.currentTimeMillis()
+                                            db.reviewTasks().insert(ReviewTaskEntity(gameId = game.id, dueAt = now, createdAt = now))
+                                        }
+                                    })
+                            }
                             1 -> ReviewScreen(tasks, games, db)
                             2 -> OpeningTrainingScreen(prefs)
                             else -> ProfileScreen(prefs, onSync = { SyncScheduler.syncNow(this@MainActivity) })
@@ -93,7 +100,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun GamesScreen(games: List<GameEntity>, tasks: List<ReviewTaskEntity>, onSync: () -> Unit, onReview: (GameEntity) -> Unit) {
+private fun GamesScreen(games: List<GameEntity>, tasks: List<ReviewTaskEntity>, onSync: () -> Unit, onOpen: (GameEntity) -> Unit, onReview: (GameEntity) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             ElevatedCard(Modifier.fillMaxWidth(), colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
@@ -128,6 +135,7 @@ private fun GamesScreen(games: List<GameEntity>, tasks: List<ReviewTaskEntity>, 
                             AssistChip(onClick = {}, label = { Text(game.source) })
                         }
                         Text(game.timeControl, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { onOpen(game) }, modifier = Modifier.fillMaxWidth()) { Text("Открыть на доске") }
                         OutlinedButton(onClick = { onReview(game) }, enabled = tasks.none { it.gameId == game.id }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (tasks.any { it.gameId == game.id }) "Уже в повторении" else "Добавить в повторение")
                         }
