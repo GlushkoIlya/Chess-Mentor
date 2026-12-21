@@ -47,7 +47,7 @@ object OpeningCourses {
                     "3. Bc4",
                     "Слон направлен на слабое поле f7. Белые быстро развиваются и обычно рокируют коротко. Это начало Итальянской партии.",
                     "После 3...Bc5 можно сыграть 4.c3 и подготовить d4.",
-                    fen = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+                    fen = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3"
                 ),
                 OpeningScenario(
                     "italian-guioco", "Итальянская партия · спокойный центр",
@@ -56,7 +56,7 @@ object OpeningCourses {
                     "4. c3",
                     "Ход c3 поддерживает продвижение d4. Белые строят пешечный центр и открывают линии для фигур. Не торопись атаковать пешками без развития.",
                     "Если чёрные отвечают 4...Nf6, можно продолжить 5.d4.",
-                    fen = "r1bqk1nr/pppp1ppp/2n5/4p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R w KQkq - 0 4"
+                    fen = "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
                 ),
                 OpeningScenario(
                     "two-knights", "Итальянская партия · защита двух коней",
@@ -83,7 +83,7 @@ object OpeningCourses {
                     "3. d4",
                     "Открывай центр, пока чёрные не завершили развитие. После cxd4 Nxd4 у белых активные фигуры и пространство. Важно знать типовые планы, а не пытаться запомнить все варианты.",
                     "После 3...cxd4 4.Nxd4 возникает основная позиция открытой Сицилианской.",
-                    fen = "rnbqkbnr/pp2pppp/2p5/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3"
+                    fen = "rnbqkbnr/pp2pppp/3p4/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3"
                 ),
                 OpeningScenario(
                     "french", "Французская защита · 1...e6",
@@ -128,7 +128,7 @@ object OpeningCourses {
                     "2. exd5",
                     "Прими вызов в центре. После взятия чёрные обычно отвечают ферзём или конём. Не пытайся удержать пешку любой ценой — используй развитие с темпом.",
                     "После 2...Qxd5 ход 3.Nc3 нападает на ферзя и развивается с темпом.",
-                    fen = "rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2"
+                    fen = "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
                 ),
                 OpeningScenario(
                     "scandinavian-queen", "Скандинавская защита · ранний выход ферзя",
