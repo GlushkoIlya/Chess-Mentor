@@ -120,9 +120,9 @@ fun ChessBoard(
                         }
                         if (piece != null) {
                             Text(pieceGlyph(piece), fontSize = 34.sp, lineHeight = 36.sp,
-                                color = if (piece.isUpperCase()) Color(0xFFFAFAF6) else Color(0xFF20251D),
+                                color = if (piece.isUpperCase()) Color(0xFFFFFEF8) else Color(0xFF171B16),
                                 fontWeight = FontWeight.Normal, fontFamily = FontFamily.Serif,
-                                style = TextStyle(shadow = Shadow(color = if (piece.isUpperCase()) Color(0xFF353535) else Color(0xFFEEEEEE), offset = Offset(1.2f, 1.8f), blurRadius = 1.5f)))
+                                style = TextStyle(shadow = Shadow(color = if (piece.isUpperCase()) Color(0xFF252A22) else Color(0xFFB8C5A8), offset = Offset(1.2f, 1.8f), blurRadius = 1.5f)))
                         }
                         if (displayCol == 0) {
                             Text((rank + 1).toString(),
@@ -141,8 +141,9 @@ fun ChessBoard(
     }
 }
 
-private fun pieceGlyph(piece: Char): String = when (piece) {
-    'K' -> "♔"; 'Q' -> "♕"; 'R' -> "♖"; 'B' -> "♗"; 'N' -> "♘"; 'P' -> "♙"
+// Use the filled black-piece Unicode silhouettes for both sides and tint them explicitly.
+ // This avoids the hollow white-piece glyphs that vary between Android fonts.
+private fun pieceGlyph(piece: Char): String = when (piece.lowercaseChar()) {
     'k' -> "♚"; 'q' -> "♛"; 'r' -> "♜"; 'b' -> "♝"; 'n' -> "♞"; 'p' -> "♟"
     else -> ""
 }
