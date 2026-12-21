@@ -42,13 +42,14 @@ fun parsePgnReplay(pgn: String): PgnReplayResult {
         token = token.replace(Regex("""^\d+\.{1,3}"""), "")
         token = token.trim().trimEnd(',', ';')
         token = token.trimEnd('+', '#', '!', '?')
+        token = token.replace("0-0-0", "O-O-O").replace("0-0", "O-O")
         if (token.isBlank() || token in setOf("1-0", "0-1", "1/2-1/2", "*", "e.p.", "ep")) null else token
     }
 
     val position = try {
         ChessPosition.fromFen(startFen)
     } catch (e: Exception) {
-        return PgnReplayResult(emptyList(), "Некорректная стартовая позиция FEN: \${e.message}", STANDARD_START_FEN)
+        return PgnReplayResult(emptyList(), "Некорректная стартовая позиция FEN: ${e.message}", STANDARD_START_FEN)
     }
     var current = position
     val plies = mutableListOf<PgnPly>()
