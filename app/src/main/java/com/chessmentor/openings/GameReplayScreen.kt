@@ -9,15 +9,27 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.key
 import com.chessmentor.data.GameEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
     val replay = remember(game.id, game.pgn) { parsePgnReplay(game.pgn) }
     var plyIndex by remember(game.id) { mutableIntStateOf(0) }
-    val initialFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-    val currentFen = if (plyIndex == 0) initialFen else replay.plies[plyIndex - 1].fen
+    var analysis by remember(game.id) { mutableStateOf<List<MoveDiagnosis>?>(null) }
+    var analysing by remember { mutableStateOf(false) }
+    var analysisError by remember { mutableStateOf<String?>(null) }
+    var trialMessage by remember { mutableStateOf("Выбери критический ход и попробуй найти лучший вариант на доске.") }
+    var trialReset by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val currentFen = if (plyIndex == 0) "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" else replay.plies[plyIndex - 1].fen
     val currentMove = if (plyIndex == 0) null else replay.plies[plyIndex - 1]
+    val diagnosis = analysis?.getOrNull(plyIndex - 1)
+    val mistakes = analysis?.filter { it.swing >= 100 }.orEmpty()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
@@ -33,11 +45,9 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
         ChessBoard(currentFen, modifier = Modifier.fillMaxWidth(), enabled = false)
         ElevatedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (currentMove == null) "Начальная позиция" else "Ход $plyIndex · ${currentMove.san} · ${currentMove.uci}",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (currentMove == null) "Начальная позиция" else "Ход $plyIndex · ${currentMove.san} · ${currentMove.uci}",
+                    style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { plyIndex = 0 }, enabled = plyIndex > 0, modifier = Modifier.weight(1f)) { Text("⏮") }
                     OutlinedButton(onClick = { plyIndex = (plyIndex - 1).coerceAtLeast(0) }, enabled = plyIndex > 0, modifier = Modifier.weight(1f)) { Text("Назад") }
                     Button(onClick = { plyIndex = (plyIndex + 1).coerceAtMost(replay.plies.size) },
@@ -45,30 +55,85 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
                     OutlinedButton(onClick = { plyIndex = replay.plies.size },
                         enabled = plyIndex < replay.plies.size, modifier = Modifier.weight(1f)) { Text("⏭") }
                 }
-                LinearProgressIndicator(
-                    progress = { if (replay.plies.isEmpty()) 1f else plyIndex.toFloat() / replay.plies.size },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text("Ход ${plyIndex} из ${replay.plies.size}", style = MaterialTheme.typography.labelSmall)
+                LinearProgressIndicator(progress = { if (replay.plies.isEmpty()) 1f else plyIndex.toFloat() / replay.plies.size },
+                    modifier = Modifier.fillMaxWidth())
+                Text("Ход $plyIndex из ${replay.plies.size}", style = MaterialTheme.typography.labelSmall)
             }
         }
-        Text("Запись ходов", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Ходы партии", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             replay.plies.forEachIndexed { index, ply ->
-                val moveNumber = index / 2 + 1
-                val label = (if (index % 2 == 0) "$moveNumber." else "") + ply.san
-                FilterChip(
-                    selected = plyIndex == index + 1,
-                    onClick = { plyIndex = index + 1 },
-                    label = { Text(label) }
-                )
+                val label = (if (index % 2 == 0) "${index / 2 + 1}." else "") + ply.san
+                FilterChip(selected = plyIndex == index + 1, onClick = { plyIndex = index + 1 },
+                    label = { Text(label) })
             }
         }
-        if (replay.error != null) {
-            Text(replay.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        } else {
-            Text("Партия загружена полностью. Переключай ходы, чтобы проследить развитие позиции.",
-                style = MaterialTheme.typography.bodySmall)
+        if (replay.error != null) Text(replay.error, color = MaterialTheme.colorScheme.error)
+        Divider()
+        Text("Разбор тренером", style = MaterialTheme.typography.titleLarge)
+        Text("Тренер проверит каждый ход, отметит моменты потери материала и покажет позицию для повторной попытки.",
+            style = MaterialTheme.typography.bodySmall)
+        Button(enabled = !analysing && replay.plies.isNotEmpty(), onClick = {
+            analysing = true
+            analysisError = null
+            scope.launch {
+                try {
+                    analysis = withContext(Dispatchers.Default) { CoachEngine.analyse(game.pgn) }
+                    plyIndex = analysis?.firstOrNull { it.swing >= 100 }?.index ?: 1
+                    trialReset++
+                    trialMessage = "Сыграй лучший ход в этой позиции."
+                } catch (e: Exception) {
+                    analysisError = e.message ?: "Не удалось разобрать партию."
+                } finally { analysing = false }
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (analysing) "Анализирую…" else if (analysis == null) "Проанализировать партию" else "Повторить анализ") }
+        if (analysing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (analysisError != null) Text(analysisError!!, color = MaterialTheme.colorScheme.error)
+        if (analysis != null) {
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Ключевые моменты", style = MaterialTheme.typography.titleMedium)
+                    Text("Найдено ходов для разбора: ${mistakes.size}", style = MaterialTheme.typography.bodyMedium)
+                    mistakes.take(12).forEach { item ->
+                        val side = if (item.index % 2 == 1) game.white else game.black
+                        OutlinedButton(onClick = {
+                            plyIndex = item.index
+                            trialReset++
+                            trialMessage = "Проверь, какой ход был сильнее."
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text("Ход ${item.index} · $side · ${item.label}")
+                                Text("Сыграно ${item.san} · кандидат ${item.bestMove ?: "—"}",
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    if (mistakes.isEmpty()) Text("Крупных потерь оценки не найдено.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (diagnosis != null) {
+                ElevatedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Ход ${diagnosis.index}: ${diagnosis.label}", style = MaterialTheme.typography.titleMedium)
+                        Text("Сыграно: ${diagnosis.san} · Лучший кандидат: ${diagnosis.bestMove ?: "не найден"}")
+                        Text(diagnosis.explanation)
+                        Text("Попробуй найти более сильное продолжение:", style = MaterialTheme.typography.labelLarge)
+                        key(plyIndex, trialReset) {
+                            ChessBoard(diagnosis.fenBefore, modifier = Modifier.fillMaxWidth(), onMove = { _, uci ->
+                                trialMessage = if (uci == diagnosis.bestMove) "Верно! Это ход, который тренер рекомендовал в этой позиции."
+                                else "Этот ход легален, но движок предпочитает ${diagnosis.bestMove}. Попробуй ещё раз."
+                            })
+                        }
+                        Text(trialMessage, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary)
+                        TextButton(onClick = { trialReset++; trialMessage = "Попробуй найти ${diagnosis.bestMove}." }) {
+                            Text("Сбросить попытку")
+                        }
+                    }
+                }
+            }
         }
+        Text("Важно: текущая оценка — локальный предварительный анализ. Для точных оценок в сантипешках, вариантов и надёжной классификации ошибок нужен полноценный Stockfish.",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
