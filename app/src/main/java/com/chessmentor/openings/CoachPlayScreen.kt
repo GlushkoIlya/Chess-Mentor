@@ -63,27 +63,30 @@ fun CoachPlayScreen() {
                     thinking = true
                     status = "Тренер анализирует позицию…"
                     scope.launch {
-                        val response = withContext(Dispatchers.Default) {
-                            CoachEngine.bestMove(afterUser, depth)
-                        }
-                        if (response == null) {
-                            finished = true
-                            status = "Мат или пат. Партия завершена."
-                        } else {
-                            val san = afterUser.san(response.move)
-                            val next = afterUser.play(response.move)
-                            fen = next.fen()
-                            moves = moves + response.move.uci()
-                            lastMove = response.move.uci()
-                            val nextMoves = next.allLegalMoves()
-                            if (nextMoves.isEmpty()) {
+                        try {
+                            val elo = when (depth) { 1 -> 1320; 2 -> 1800; else -> 2500 }
+                            val bestUci = withContext(Dispatchers.Default) { StockfishCoach.bestMove(nextFen, elo) }
+                            val move = afterUser.allLegalMoves().firstOrNull { it.uci() == bestUci }
+                            if (move == null) {
                                 finished = true
-                                status = "Партия завершена. Последний ход тренера: $san."
+                                status = "Тренер не смог продолжить партию. Начни новую."
                             } else {
-                                status = "Тренер сыграл $san. Твой ход."
+                                val san = afterUser.san(move)
+                                val next = afterUser.play(move)
+                                fen = next.fen()
+                                moves = moves + move.uci()
+                                lastMove = move.uci()
+                                if (next.allLegalMoves().isEmpty()) {
+                                    finished = true
+                                    status = "Партия завершена. Последний ход тренера: $san."
+                                } else status = "Тренер сыграл $san. Твой ход."
                             }
+                        } catch (e: Exception) {
+                            status = "Не удалось запустить Stockfish: ${e.message ?: "ошибка"}. Начни новую партию."
+                            finished = true
+                        } finally {
+                            thinking = false
                         }
-                        thinking = false
                     }
                 }
             })
