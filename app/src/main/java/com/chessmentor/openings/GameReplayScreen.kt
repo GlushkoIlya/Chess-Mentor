@@ -27,7 +27,7 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
     var trialMessage by remember { mutableStateOf("Выбери критический ход и попробуй найти лучший вариант на доске.") }
     var trialReset by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val currentFen = if (plyIndex == 0) "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" else replay.plies[plyIndex - 1].fen
+    val currentFen = if (plyIndex == 0) replay.startFen else replay.plies[plyIndex - 1].fen
     val currentMove = if (plyIndex == 0) null else replay.plies[plyIndex - 1]
     val diagnosis = analysis?.getOrNull(plyIndex - 1)
     val mistakes = analysis?.filter { it.swing >= 50 }.orEmpty()
