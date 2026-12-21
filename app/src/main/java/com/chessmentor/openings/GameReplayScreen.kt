@@ -23,6 +23,7 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
     var analysis by remember(game.id) { mutableStateOf<List<MoveDiagnosis>?>(null) }
     var analysing by remember { mutableStateOf(false) }
     var analysisError by remember { mutableStateOf<String?>(null) }
+    var analysisProgress by remember { mutableStateOf(0 to 0) }
     var trialMessage by remember { mutableStateOf("Выбери критический ход и попробуй найти лучший вариант на доске.") }
     var trialReset by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -71,14 +72,15 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
         if (replay.error != null) Text(replay.error, color = MaterialTheme.colorScheme.error)
         Divider()
         Text("Разбор тренером", style = MaterialTheme.typography.titleLarge)
-        Text("Тренер проверит каждый ход, отметит моменты потери материала и покажет позицию для повторной попытки.",
+        Text("Stockfish 18 проверит позицию после каждого хода, отметит точные моменты потери преимущества и предложит лучший вариант для повторной попытки.",
             style = MaterialTheme.typography.bodySmall)
         Button(enabled = !analysing && replay.plies.isNotEmpty(), onClick = {
             analysing = true
             analysisError = null
             scope.launch {
                 try {
-                    analysis = withContext(Dispatchers.Default) { CoachEngine.analyse(game.pgn) }
+                    analysisProgress = 0 to (replay.plies.size + 1)
+                    analysis = withContext(Dispatchers.Default) { StockfishCoach.analyse(game.pgn, depth = 12) { done, total -> analysisProgress = done to total } }
                     plyIndex = analysis?.firstOrNull { it.swing >= 100 }?.index ?: 1
                     trialReset++
                     trialMessage = "Сыграй лучший ход в этой позиции."
@@ -87,7 +89,10 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
                 } finally { analysing = false }
             }
         }, modifier = Modifier.fillMaxWidth()) { Text(if (analysing) "Анализирую…" else if (analysis == null) "Проанализировать партию" else "Повторить анализ") }
-        if (analysing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (analysing) {
+            LinearProgressIndicator(progress = { if (analysisProgress.second == 0) 0f else analysisProgress.first.toFloat() / analysisProgress.second }, modifier = Modifier.fillMaxWidth())
+            Text("Stockfish анализирует позицию ${analysisProgress.first} из ${analysisProgress.second}", style = MaterialTheme.typography.labelSmall)
+        }
         if (analysisError != null) Text(analysisError!!, color = MaterialTheme.colorScheme.error)
         if (analysis != null) {
             ElevatedCard(Modifier.fillMaxWidth()) {
@@ -133,7 +138,7 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
                 }
             }
         }
-        Text("Важно: текущая оценка — локальный предварительный анализ. Для точных оценок в сантипешках, вариантов и надёжной классификации ошибок нужен полноценный Stockfish.",
+        Text("Анализ выполнен локальным Stockfish 18. Оценка зависит от глубины поиска; для особенно сложных позиций можно будет добавить более глубокий повторный анализ.",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
