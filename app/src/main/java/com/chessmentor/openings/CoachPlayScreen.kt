@@ -26,6 +26,9 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
     var lastMoveLabel by remember { mutableStateOf<String?>(null) }
     var finished by remember { mutableStateOf(false) }
     var savedGameId by remember { mutableStateOf<String?>(null) }
+    var undoFen by remember { mutableStateOf<String?>(null) }
+    var undoMoves by remember { mutableStateOf<List<String>>(emptyList()) }
+    var undoLastMove by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val position = remember(fen) { ChessPosition.fromFen(fen) }
 
@@ -60,6 +63,9 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
         lastMove = null
         lastMoveLabel = null
         savedGameId = null
+        undoFen = null
+        undoMoves = emptyList()
+        undoLastMove = null
         thinking = false
         finished = false
         status = "Новая партия. Ты играешь белыми."
@@ -81,6 +87,9 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
         }
         ChessBoard(fen, modifier = Modifier.fillMaxWidth(), enabled = !thinking && !finished && position.whiteToMove, lastMoveUci = lastMove,
             onMove = { nextFen, uci ->
+                undoFen = fen
+                undoMoves = moves
+                undoLastMove = lastMove
                 val beforeUser = ChessPosition.fromFen(fen)
                 val playedMove = beforeUser.allLegalMoves().firstOrNull { it.uci() == uci }
                 val san = playedMove?.let { beforeUser.san(it) } ?: uci
@@ -148,8 +157,27 @@ fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
                         "${i + 1}. " + pair.joinToString(" ")
                     }.joinToString("  "), style = MaterialTheme.typography.bodySmall)
                 }
-                Button(onClick = { newGame() }, enabled = !thinking, modifier = Modifier.fillMaxWidth()) {
-                    Text("Новая партия")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val restoreFen = undoFen
+                            if (restoreFen != null && !thinking && !finished) {
+                                fen = restoreFen
+                                moves = undoMoves
+                                lastMove = undoLastMove
+                                lastMoveLabel = null
+                                undoFen = null
+                                undoMoves = emptyList()
+                                undoLastMove = null
+                                status = "Последний раунд отменён. Твой ход."
+                            }
+                        },
+                        enabled = undoFen != null && !thinking && !finished,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Отменить ход") }
+                    Button(onClick = { newGame() }, enabled = !thinking, modifier = Modifier.weight(1f)) {
+                        Text("Новая партия")
+                    }
                 }
             }
         }
