@@ -43,3 +43,21 @@
 Chess.com / Lichess → импорт PGN → Room → локальная очередь повторения → (следующий этап) Stockfish → позиционные ошибки → персональные упражнения → адаптивная игра.
 
 Импортируются только публично доступные партии. API Chess.com может обновлять архивы с задержкой.
+
+
+## Проверка обновлений и публикация APK
+В приложении есть проверка последнего GitHub Release. Если в релизе опубликован APK, приложение скачает его и передаст Android на установку. Android обязательно показывает системное подтверждение; при первом использовании может попросить разрешить установку из Chess Mentor.
+
+Для публикации подписанных обновлений один раз создай постоянный keystore и сохрани его резервную копию. **Не добавляй keystore или пароли в репозиторий и никому их не отправляй.** Пример создания ключа:
+
+```bash
+keytool -genkeypair -v -keystore chess-mentor-release.jks -alias chessmentor -keyalg RSA -keysize 2048 -validity 10000
+```
+
+В GitHub открой **Settings → Secrets and variables → Actions → New repository secret** и добавь четыре секрета:
+- `ANDROID_KEYSTORE_BASE64` — содержимое keystore в Base64 (Linux/macOS: `base64 -w 0 chess-mentor-release.jks`; PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("chess-mentor-release.jks"))`).
+- `ANDROID_KEYSTORE_PASSWORD` — пароль keystore.
+- `ANDROID_KEY_ALIAS` — `chessmentor` (или выбранный alias).
+- `ANDROID_KEY_PASSWORD` — пароль ключа.
+
+После этого публикация выполняется созданием и отправкой тега версии, например `v0.2.0`. Workflow `Signed Android release` соберёт подписанный APK и прикрепит его к GitHub Release. Для всех следующих версий используй **тот же keystore**: иначе Android не сможет установить обновление поверх уже установленной версии.
