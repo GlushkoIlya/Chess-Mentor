@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val prefs = remember { getSharedPreferences("settings", MODE_PRIVATE) }
+                var chessCom by remember { mutableStateOf(prefs.getString("chesscom_username", "") ?: "") }
                 var lichess by remember { mutableStateOf(prefs.getString("lichess_username", "") ?: "") }
                 var selectedTab by remember { mutableIntStateOf(0) }
                 val database = remember { AppDatabase.get(this) }
@@ -45,7 +46,13 @@ class MainActivity : ComponentActivity() {
                         ElevatedCard {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Источники партий", style = MaterialTheme.typography.titleMedium)
-                                Text("Chess.com: ilgluss")
+                                OutlinedTextField(
+                                    value = chessCom,
+                                    onValueChange = { chessCom = it },
+                                    label = { Text("Ник на Chess.com") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                                 OutlinedTextField(
                                     value = lichess,
                                     onValueChange = { lichess = it },
@@ -55,7 +62,10 @@ class MainActivity : ComponentActivity() {
                                 )
                                 Button(
                                     onClick = {
-                                        prefs.edit().putString("lichess_username", lichess.trim()).apply()
+                                        prefs.edit()
+                                            .putString("chesscom_username", chessCom.trim().removePrefix("@"))
+                                            .putString("lichess_username", lichess.trim().removePrefix("@"))
+                                            .apply()
                                         SyncScheduler.syncNow(this@MainActivity)
                                     },
                                     modifier = Modifier.fillMaxWidth()
