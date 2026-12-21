@@ -34,7 +34,7 @@ object UpdateManager {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 if (response.code == 404) throw NoPublishedReleaseException()
-                error("GitHub вернул HTTP \${response.code}")
+                error("GitHub вернул HTTP ${response.code}")
             }
             val releases = org.json.JSONArray(response.body?.string().orEmpty())
             val release = (0 until releases.length())
@@ -60,7 +60,7 @@ object UpdateManager {
             .header("User-Agent", "ChessMentorAndroid").build()
         val file = File(context.cacheDir, "chess-mentor-update.apk")
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("Не удалось скачать APK: HTTP \${response.code}")
+            if (!response.isSuccessful) error("Не удалось скачать APK: HTTP ${response.code}")
             val body = response.body ?: error("Пустой файл обновления")
             body.byteStream().use { input ->
                 file.outputStream().use { output -> input.copyTo(output) }
@@ -70,7 +70,7 @@ object UpdateManager {
             file.delete()
             error("Скачанный APK повреждён или слишком мал")
         }
-        FileProvider.getUriForFile(context, "\${context.packageName}.fileprovider", file)
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
     fun install(context: Context, apkUri: Uri) {
