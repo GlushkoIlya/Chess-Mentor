@@ -11,11 +11,12 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.chessmentor.data.GameEntity
 
 private const val START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 @Composable
-fun CoachPlayScreen() {
+fun CoachPlayScreen(onSaveGame: (GameEntity) -> Unit) {
     var fen by remember { mutableStateOf(START_FEN) }
     var depth by remember { mutableIntStateOf(2) }
     var thinking by remember { mutableStateOf(false) }
@@ -24,19 +25,45 @@ fun CoachPlayScreen() {
     var lastMove by remember { mutableStateOf<String?>(null) }
     var lastMoveLabel by remember { mutableStateOf<String?>(null) }
     var finished by remember { mutableStateOf(false) }
+    var savedGameId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val position = remember(fen) { ChessPosition.fromFen(fen) }
 
+    fun saveGame(pgnResult: String, resultLabel: String) {
+        if (moves.isEmpty() || savedGameId != null) return
+        val now = System.currentTimeMillis()
+        val elo = when (depth) { 1 -> 1320; 2 -> 1800; else -> 2500 }
+        val level = when (depth) { 1 -> "Начинающий"; 2 -> "Клубный"; else -> "Сильный" }
+        val date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd"))
+        val movetext = moves.chunked(2).mapIndexed { index, pair -> "${index + 1}. " + pair.joinToString(" ") }.joinToString(" ")
+        val pgn = """
+            [Event "Chess Mentor Bot"]
+            [Site "Chess Mentor"]
+            [Date "$date"]
+            [White "Ты"]
+            [Black "Stockfish $level"]
+            [Result "$pgnResult"]
+
+            $movetext $pgnResult
+        """.trimIndent()
+        val id = "coach:$now"
+        onSaveGame(GameEntity(id = id, source = "Chess Mentor Bot", playedAt = now,
+            white = "Ты", black = "Stockfish · $level", result = resultLabel,
+            timeControl = "Бот · Elo $elo", pgn = pgn))
+        savedGameId = id
+    }
+
     fun newGame() {
+        if (!finished) saveGame("*", "Не завершена")
         fen = START_FEN
         moves = emptyList()
         lastMove = null
         lastMoveLabel = null
+        savedGameId = null
         thinking = false
         finished = false
         status = "Новая партия. Ты играешь белыми."
     }
-
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -64,7 +91,9 @@ fun CoachPlayScreen() {
                 val afterUser = ChessPosition.fromFen(nextFen)
                 if (afterUser.allLegalMoves().isEmpty()) {
                     finished = true
-                    status = if (afterUser.isInCheck()) "Мат! Ты победил тренера." else "Пат. Ничья."
+                    val userWon = afterUser.isInCheck()
+                    status = if (userWon) "Мат! Ты победил тренера." else "Пат. Ничья."
+                    saveGame(if (userWon) "1-0" else "1/2-1/2", if (userWon) "Победа" else "Ничья")
                 } else {
                     thinking = true
                     status = "Тренер анализирует позицию…"
@@ -85,7 +114,9 @@ fun CoachPlayScreen() {
                                 lastMoveLabel = san
                                 if (next.allLegalMoves().isEmpty()) {
                                     finished = true
-                                    status = if (next.isInCheck()) "Мат! Тренер победил. Последний ход: $san." else "Пат. Ничья."
+                                    val botWon = next.isInCheck()
+                                    status = if (botWon) "Мат! Тренер победил. Последний ход: $san." else "Пат. Ничья."
+                                    saveGame(if (botWon) "0-1" else "1/2-1/2", if (botWon) "Поражение" else "Ничья")
                                 } else status = "Тренер сыграл $san. Твой ход."
                             }
                         } catch (e: Exception) {
