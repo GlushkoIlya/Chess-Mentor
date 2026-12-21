@@ -37,6 +37,7 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
     }
     val whiteAdvantage = currentEval?.let { (1.0 / (1.0 + kotlin.math.exp(-it / 350.0))).toFloat().coerceIn(0.02f, 0.98f) }
     val mistakes = analysis?.filter { it.swing >= 50 }.orEmpty()
+    val openingNote = remember(game.id, game.pgn) { openingCoachNote(replay.plies) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
@@ -50,6 +51,21 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
         Text(game.white + " — " + game.black, style = MaterialTheme.typography.titleLarge)
         Text(game.source + " · " + game.timeControl, style = MaterialTheme.typography.bodySmall)
         ChessBoard(currentFen, modifier = Modifier.fillMaxWidth(), enabled = false, lastMoveUci = currentMove?.uci)
+        ElevatedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Разбор дебюта", style = MaterialTheme.typography.titleLarge)
+                Text(openingNote.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(openingNote.plan, style = MaterialTheme.typography.bodyMedium)
+                Text("Твоя начальная последовательность", style = MaterialTheme.typography.labelLarge)
+                Text(openingNote.moveLine.ifBlank { "Партия ещё не содержит ходов." }, style = MaterialTheme.typography.bodySmall)
+                Text("Учебные ориентиры", style = MaterialTheme.typography.labelLarge)
+                openingNote.focus.forEach { item ->
+                    Text("• $item", style = MaterialTheme.typography.bodySmall)
+                }
+                Text("Это учебное определение дебюта по первым ходам; точность продолжений проверяется отдельным анализом Stockfish.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         if (currentEval != null && whiteAdvantage != null) {
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
