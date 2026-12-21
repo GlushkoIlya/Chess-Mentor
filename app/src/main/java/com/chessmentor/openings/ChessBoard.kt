@@ -1,11 +1,5 @@
 package com.chessmentor.openings
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -134,19 +128,11 @@ fun ChessBoard(
                         } else if (isTarget) {
                             Box(Modifier.fillMaxSize().padding(2.dp).border(3.dp, LegalDot, CircleShape))
                         }
-                        AnimatedContent(
-                            targetState = piece,
-                            transitionSpec = {
-                                (fadeIn(tween(120)) + scaleIn(initialScale = 0.82f, animationSpec = tween(120))) togetherWith fadeOut(tween(80))
-                            },
-                            label = "chess-piece"
-                        ) { animatedPiece ->
-                            if (animatedPiece != null) {
-                                Text(pieceGlyph(animatedPiece), fontSize = 34.sp, lineHeight = 36.sp,
-                                    color = if (animatedPiece.isUpperCase()) Color(0xFFFFFEF8) else Color(0xFF171B16),
-                                    fontWeight = FontWeight.Normal, fontFamily = FontFamily.Serif,
-                                    style = TextStyle(shadow = Shadow(color = if (animatedPiece.isUpperCase()) Color(0xFF252A22) else Color(0xFFB8C5A8), offset = Offset(1.2f, 1.8f), blurRadius = 1.5f)))
-                            }
+                        if (piece != null) {
+                            Text(pieceGlyph(piece), fontSize = 34.sp, lineHeight = 36.sp,
+                                color = if (piece.isUpperCase()) Color(0xFFFFFEF8) else Color(0xFF171B16),
+                                fontWeight = FontWeight.Normal, fontFamily = FontFamily.Serif,
+                                style = TextStyle(shadow = Shadow(color = if (piece.isUpperCase()) Color(0xFF252A22) else Color(0xFFB8C5A8), offset = Offset(1.2f, 1.8f), blurRadius = 1.5f)))
                         }
                         if (displayCol == 0) {
                             Text((rank + 1).toString(),
