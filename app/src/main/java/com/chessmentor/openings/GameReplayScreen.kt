@@ -120,7 +120,7 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Ход ${diagnosis.index}: ${diagnosis.label}", style = MaterialTheme.typography.titleMedium)
-                        Text("Сыграно: ${diagnosis.san} · Лучший ход: ${diagnosis.bestMove ?: "не найден"}")
+                        Text("Сыграно: ${diagnosis.san} · Лучший ход: ${diagnosis.bestMoveSan ?: diagnosis.bestMove ?: "не найден"}")
                         Text("Оценка Stockfish: ${formatEval(diagnosis.evalBefore)} → ${formatEval(diagnosis.evalAfter)}",
                             style = MaterialTheme.typography.labelLarge)
                         Text("Потеря оценки на этом ходу: ${formatPawnsUi(diagnosis.swing)} пешки",
@@ -131,12 +131,12 @@ fun GameReplayScreen(game: GameEntity, onBack: () -> Unit) {
                         key(plyIndex, trialReset) {
                             ChessBoard(diagnosis.fenBefore, modifier = Modifier.fillMaxWidth(), onMove = { _, uci ->
                                 trialMessage = if (uci == diagnosis.bestMove) "Верно! Это ход, который тренер рекомендовал в этой позиции."
-                                else "Этот ход легален, но движок предпочитает ${diagnosis.bestMove}. Попробуй ещё раз."
+                                else "Этот ход легален, но движок предпочитает ${diagnosis.bestMoveSan ?: diagnosis.bestMove}. Попробуй ещё раз."
                             })
                         }
                         Text(trialMessage, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary)
-                        TextButton(onClick = { trialReset++; trialMessage = "Попробуй найти ${diagnosis.bestMove}." }) {
+                        TextButton(onClick = { trialReset++; trialMessage = "Попробуй найти ${diagnosis.bestMoveSan ?: diagnosis.bestMove}." }) {
                             Text("Сбросить попытку")
                         }
                     }
