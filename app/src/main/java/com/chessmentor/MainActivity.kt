@@ -19,7 +19,8 @@ import androidx.lifecycle.lifecycleScope
 import com.chessmentor.data.AppDatabase
 import com.chessmentor.data.GameEntity
 import com.chessmentor.data.ReviewTaskEntity
-import com.chessmentor.openings.OpeningTrainingScreen
+import com.chessmentor.openings.CoachPlayScreen
+import com.chessmentor.openings.AnalysisListScreen
 import com.chessmentor.openings.GameReplayScreen
 import com.chessmentor.sync.SyncScheduler
 import com.chessmentor.update.AppUpdate
@@ -29,8 +30,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
-private val labels = listOf("Партии", "Повторение", "Дебюты", "Профиль")
-private val symbols = listOf("♟", "↻", "♞", "⚙")
+private val labels = listOf("Играть", "Партии", "Разбор", "Профиль")
+private val symbols = listOf("♟", "▤", "⌕", "⚙")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
                 val tasks by db.reviewTasks().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
                 var tab by remember { mutableIntStateOf(0) }
                 var openedGame by remember { mutableStateOf<GameEntity?>(null) }
+                var analysisGame by remember { mutableStateOf<GameEntity?>(null) }
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     topBar = {
@@ -77,7 +79,8 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         when (tab) {
-                            0 -> if (openedGame != null) {
+                            0 -> CoachPlayScreen()
+                            1 -> if (openedGame != null) {
                                 GameReplayScreen(openedGame!!) { openedGame = null }
                             } else {
                                 GamesScreen(games, tasks, onSync = { SyncScheduler.syncNow(this@MainActivity) },
@@ -88,8 +91,11 @@ class MainActivity : ComponentActivity() {
                                         }
                                     })
                             }
-                            1 -> ReviewScreen(tasks, games, db)
-                            2 -> OpeningTrainingScreen(prefs)
+                            2 -> if (analysisGame != null) {
+                                GameReplayScreen(analysisGame!!) { analysisGame = null }
+                            } else {
+                                AnalysisListScreen(games) { analysisGame = it }
+                            }
                             else -> ProfileScreen(prefs, onSync = { SyncScheduler.syncNow(this@MainActivity) })
                         }
                     }
