@@ -1,5 +1,6 @@
 package com.chessmentor.openings
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,9 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 private val LightSquare = Color(0xFFF0F0DD)
 private val DarkSquare = Color(0xFF769656)
@@ -35,6 +39,7 @@ fun ChessBoard(
     flipped: Boolean = false,
     enabled: Boolean = true,
     lastMoveUci: String? = null,
+    hintMoveUci: String? = null,
     onSquareSelected: ((String) -> Unit)? = null,
     onMove: ((newFen: String, uci: String) -> Unit)? = null
 ) {
@@ -46,11 +51,12 @@ fun ChessBoard(
     val legalTargets = remember(legalMoves) { legalMoves.map { it.to }.toSet() }
     val previousSquares = remember(lastMoveUci) { lastMoveUci?.takeIf { it.length >= 4 }?.let { setOf(parseSquare(it.substring(0, 2)), parseSquare(it.substring(2, 4))) }.orEmpty() }
 
-    Column(
+    Box(
         modifier = modifier.fillMaxWidth().aspectRatio(1f)
             .border(2.dp, Color(0xFF594536), RoundedCornerShape(5.dp))
             .background(Color(0xFF594536), RoundedCornerShape(5.dp)).padding(3.dp)
     ) {
+      Column(Modifier.fillMaxSize()) {
         for (displayRow in 0..7) {
             val rank = if (flipped) displayRow else 7 - displayRow
             Row(Modifier.weight(1f)) {
@@ -142,6 +148,27 @@ fun ChessBoard(
                 }
             }
         }
+      }
+      if (hintMoveUci != null && hintMoveUci.length >= 4) {
+          Canvas(Modifier.fillMaxSize()) {
+              fun center(square: String): Offset {
+                  val file = square[0] - 'a'
+                  val rank = 8 - square[1].digitToInt()
+                  val col = if (flipped) 7 - file else file
+                  val row = if (flipped) rank else 7 - rank
+                  return Offset((col + 0.5f) * size.width / 8f, (row + 0.5f) * size.height / 8f)
+              }
+              val start = center(hintMoveUci.substring(0, 2))
+              val finish = center(hintMoveUci.substring(2, 4))
+              val angle = atan2(finish.y - start.y, finish.x - start.x)
+              val headLength = size.minDimension * 0.055f
+              val left = Offset(finish.x - headLength * cos(angle - 0.55f), finish.y - headLength * sin(angle - 0.55f))
+              val right = Offset(finish.x - headLength * cos(angle + 0.55f), finish.y - headLength * sin(angle + 0.55f))
+              drawLine(Color(0xFFE6A83D), start, finish, strokeWidth = size.minDimension * 0.012f)
+              drawLine(Color(0xFFE6A83D), finish, left, strokeWidth = size.minDimension * 0.018f)
+              drawLine(Color(0xFFE6A83D), finish, right, strokeWidth = size.minDimension * 0.018f)
+          }
+      }
     }
 }
 
