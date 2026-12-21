@@ -11,10 +11,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.room.Room
 import com.chessmentor.data.AppDatabase
 import com.chessmentor.data.GameEntity
+import com.chessmentor.data.ReviewTaskEntity
 import com.chessmentor.sync.SyncScheduler
+import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,17 +26,23 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 val prefs = remember { getSharedPreferences("settings", MODE_PRIVATE) }
                 var lichess by remember { mutableStateOf(prefs.getString("lichess_username", "") ?: "") }
-                val gamesFlow = remember { AppDatabase.get(this).games().observeAll() }
-                val games by gamesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+                var selectedTab by remember { mutableIntStateOf(0) }
+                val database = remember { AppDatabase.get(this) }
+                val games by database.games().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+                val tasks by database.reviewTasks().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+                val scope = rememberCoroutineScope()
+                val gameById = remember(games) { games.associateBy { it.id } }
+                val dueTasks = tasks.filter { it.dueAt <= System.currentTimeMillis() }
+
                 Scaffold { padding ->
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
+                        modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text("Chess Mentor", style = MaterialTheme.typography.headlineLarge)
                         Text("Твои партии. Твои ошибки. Твой прогресс.")
                         ElevatedCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Источники партий", style = MaterialTheme.typography.titleMedium)
                                 Text("Chess.com: ilgluss")
                                 OutlinedTextField(
@@ -44,18 +52,77 @@ class MainActivity : ComponentActivity() {
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
-                                Button(onClick = {
-                                    prefs.edit().putString("lichess_username", lichess.trim()).apply()
-                                    SyncScheduler.syncNow(this@MainActivity)
-                                }) { Text("Сохранить и синхронизировать") }
+                                Button(
+                                    onClick = {
+                                        prefs.edit().putString("lichess_username", lichess.trim()).apply()
+                                        SyncScheduler.syncNow(this@MainActivity)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Сохранить и синхронизировать") }
                             }
                         }
-                        Text("Загружено партий: ${games.size}", style = MaterialTheme.typography.titleMedium)
-                        if (games.isEmpty()) {
-                            Text("Нажми синхронизацию, чтобы импортировать публичные партии.")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = selectedTab == 0,
+                                onClick = { selectedTab = 0 },
+                                label = { Text("Партии (${games.size})") }
+                            )
+                            FilterChip(
+                                selected = selectedTab == 1,
+                                onClick = { selectedTab = 1 },
+                                label = { Text("Повторение (${dueTasks.size})") }
+                            )
+                        }
+                        if (selectedTab == 0) {
+                            Text("Добавляй завершённые партии в очередь повторения и возвращайся к ним по расписанию.")
+                            if (games.isEmpty()) {
+                                Text("Пока нет партий. Нажми синхронизацию, чтобы импортировать публичные партии.")
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(games, key = { it.id }) { game ->
+                                        GameCard(
+                                            game = game,
+                                            isQueued = tasks.any { it.gameId == game.id },
+                                            onReview = {
+                                                scope.launch {
+                                                    val now = System.currentTimeMillis()
+                                                    database.reviewTasks().insert(
+                                                        ReviewTaskEntity(gameId = game.id, dueAt = now, createdAt = now)
+                                                    )
+                                                    selectedTab = 1
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         } else {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(games, key = { it.id }) { game -> GameCard(game) }
+                            Text("Повторяй партии без интернета. После просмотра оцени, насколько легко было вспомнить ключевые моменты.")
+                            if (dueTasks.isEmpty()) {
+                                ElevatedCard(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text("На сегодня всё!", style = MaterialTheme.typography.titleMedium)
+                                        Text("Новые партии можно добавить в очередь на вкладке «Партии».")
+                                        Text("Следующие повторения: ${tasks.size - dueTasks.size}")
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(dueTasks, key = { it.gameId }) { task ->
+                                        val game = gameById[task.gameId]
+                                        if (game != null) {
+                                            ReviewCard(task = task, game = game) { grade ->
+                                                scope.launch { database.reviewTasks().update(task.nextReview(grade)) }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -66,12 +133,58 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun GameCard(game: GameEntity) {
+private fun GameCard(game: GameEntity, isQueued: Boolean, onReview: () -> Unit) {
     ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("${game.white} — ${game.black}", style = MaterialTheme.typography.titleMedium)
             Text("${game.source} · ${game.result} · ${game.timeControl}")
             Text(game.pgn.take(180).replace("\n", " "), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+            OutlinedButton(onClick = onReview, enabled = !isQueued) {
+                Text(if (isQueued) "Уже в повторении" else "Добавить в повторение")
+            }
         }
     }
+}
+
+@Composable
+private fun ReviewCard(task: ReviewTaskEntity, game: GameEntity, onGrade: (String) -> Unit) {
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("${game.white} — ${game.black}", style = MaterialTheme.typography.titleMedium)
+            Text("${game.source} · ${game.result}")
+            Text("Повторений: ${task.repetitions} · Интервал: ${task.intervalDays} дн.", style = MaterialTheme.typography.bodySmall)
+            Text("Вспомни критические моменты партии, затем открой её PGN и проверь свои решения.")
+            Text(game.pgn.take(700).replace("\n", " "), style = MaterialTheme.typography.bodySmall, maxLines = 5)
+            Text("Насколько легко было вспомнить?")
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("AGAIN" to "Снова", "HARD" to "Трудно", "GOOD" to "Хорошо", "EASY" to "Легко")
+                    .forEach { (grade, label) ->
+                        TextButton(onClick = { onGrade(grade) }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                            Text(label, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+            }
+        }
+    }
+}
+
+private fun ReviewTaskEntity.nextReview(grade: String): ReviewTaskEntity {
+    val nextInterval = when (grade) {
+        "AGAIN" -> 1
+        "HARD" -> if (intervalDays == 0) 1 else (intervalDays * 1.5).toInt().coerceAtLeast(1)
+        "GOOD" -> when (repetitions) {
+            0 -> 1
+            1 -> 3
+            else -> (intervalDays * 2.0).toInt().coerceAtLeast(2)
+        }
+        "EASY" -> if (intervalDays == 0) 4 else (intervalDays * 3.0).toInt().coerceAtLeast(4)
+        else -> 1
+    }
+    val nextRepetitions = if (grade == "AGAIN") 0 else repetitions + 1
+    return copy(
+        dueAt = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(nextInterval.toLong()),
+        intervalDays = nextInterval,
+        repetitions = nextRepetitions,
+        lastGrade = grade
+    )
 }
