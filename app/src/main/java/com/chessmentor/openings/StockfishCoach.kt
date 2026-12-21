@@ -13,6 +13,7 @@ data class MoveDiagnosis(
     val evalBefore: Int,
     val evalAfter: Int,
     val bestMove: String?,
+    val bestMoveSan: String?,
     val swing: Int,
     val label: String,
     val explanation: String
@@ -72,6 +73,7 @@ object StockfishCoach {
             val beforeScore = whiteScores[index]
             val afterScore = whiteScores[index + 1]
             val best = bestMoves[index]
+            val bestSan = before.allLegalMoves().firstOrNull { it.uci() == best }?.let { before.san(it) }
             val rawLoss = if (before.whiteToMove) beforeScore - afterScore else afterScore - beforeScore
             val loss = if (best == ply.uci) 0 else rawLoss.coerceAtLeast(0)
             val label = when {
@@ -83,13 +85,13 @@ object StockfishCoach {
             }
             val side = if (before.whiteToMove) "Белые" else "Чёрные"
             val explanation = when {
-                loss >= 250 -> "$side потеряли примерно ${formatPawns(loss)} пешки оценки. Сыграно ${ply.san}, сильнее было ${best}. Это критический момент партии: проверь угрозы соперника, нез защищённые фигуры и тактические удары."
-                loss >= 100 -> "$side ухудшили позицию примерно на ${formatPawns(loss)}. Вместо ${ply.san} движок предпочёл ${best}. Сравни варианты на доске и найди, какая угроза осталась без ответа."
+                loss >= 250 -> "$side потеряли примерно ${formatPawns(loss)} пешки оценки. Сыграно ${ply.san}, сильнее было ${bestSan ?: best}. Это критический момент партии: проверь угрозы соперника, незащищённые фигуры и тактические удары."
+                loss >= 100 -> "$side ухудшили позицию примерно на ${formatPawns(loss)}. Вместо ${ply.san} движок предпочёл ${bestSan ?: best}. Сравни варианты на доске и найди, какая угроза осталась без ответа."
                 loss >= 50 -> "Небольшая неточность: ${best} сохранял более точную оценку. Посмотри, какую фигуру можно было улучшить или какую угрозу создать."
                 else -> "Поиск Stockfish не обнаружил значимой потери оценки на этом ходу."
             }
             MoveDiagnosis(index + 1, ply.san, ply.uci, before.fen(), after.fen(),
-                beforeScore, afterScore, best, loss, label, explanation)
+                beforeScore, afterScore, best, bestSan, loss, label, explanation)
         }
     }
 
