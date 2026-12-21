@@ -105,8 +105,12 @@ fun ChessBoard(
                                                     position = position.play(move)
                                                     selected = null
                                                     onMove?.invoke(position.fen(), move.uci())
-                                                } else selected = null
-                                            } else selected = null
+                                                } else {
+                                                    selected = squareIndex
+                                                }
+                                            } else {
+                                                selected = squareIndex
+                                            }
                                         }
                                     }
                                 )
