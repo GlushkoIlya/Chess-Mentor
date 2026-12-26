@@ -25,8 +25,8 @@ jobs:
           end = html.index("</script>", start)
           Path("/tmp/new-year.js").write_text(html[start:end], encoding="utf-8")
           questions = html[html.index("const questions = ["):html.index('const STORE')]
-          ids = [a or b for a, b in re.findall(r'\\bid:"(q\\d+)"|"id":"(q\\d+)"', questions)]
-          answers = [a or b for a, b in re.findall(r'\\banswer:"((?:\\\\.|[^"\\\\])*)"|"answer":"((?:\\\\.|[^"\\\\])*)"', questions)]
+          ids = [a or b for a, b in re.findall(r'\bid:"(q\d+)"|"id":"(q\d+)"', questions)]
+          answers = [a or b for a, b in re.findall(r'\banswer:"((?:\\.|[^"\\])*)"|"answer":"((?:\\.|[^"\\])*)"', questions)]
           assert len(ids) == 60 and len(set(ids)) == 60, f"Expected 60 unique questions, got {len(ids)}"
           assert len(answers) == 60 and all(answer.strip() for answer in answers), "Every question must have an answer"
           PY
