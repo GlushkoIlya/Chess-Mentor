@@ -15,6 +15,22 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate New Year quiz
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("web/new-year.html").read_text(encoding="utf-8")
+          start = html.index("<script>") + len("<script>")
+          end = html.index("</script>", start)
+          Path("/tmp/new-year.js").write_text(html[start:end], encoding="utf-8")
+          questions = html[html.index("const questions = ["):html.index('const STORE')]
+          ids = [a or b for a, b in re.findall(r'\\bid:"(q\\d+)"|"id":"(q\\d+)"', questions)]
+          answers = [a or b for a, b in re.findall(r'\\banswer:"((?:\\\\.|[^"\\\\])*)"|"answer":"((?:\\\\.|[^"\\\\])*)"', questions)]
+          assert len(ids) == 60 and len(set(ids)) == 60, f"Expected 60 unique questions, got {len(ids)}"
+          assert len(answers) == 60 and all(answer.strip() for answer in answers), "Every question must have an answer"
+          PY
+          node --check /tmp/new-year.js
       - name: Download Stockfish browser engine
         run: python3 scripts/download_stockfish.py
       - name: Publish web app to gh-pages
