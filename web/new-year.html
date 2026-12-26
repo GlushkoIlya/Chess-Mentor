@@ -96,7 +96,7 @@ const questions = [
 {"id":"q59","type":"Загадка · зимняя природа","title":"Ночью светит, но не греет","body":"Зимой особенно красиво отражается в снегу и иногда бывает полной. Что это?","media":"❄️","mediaTitle":"Зимняя загадка","mediaText":"Прочитайте загадку и найдите точный ответ. Подборка тематик и традиционных загадок: <a target=\"_blank\" rel=\"noopener\" href=\"https://ddmoroz.ru/stsenarii/novogodnie-zagadki/\">новогодние загадки</a> · <a target=\"_blank\" rel=\"noopener\" href=\"https://www.planeta.co.ua/tales/new_year_puzzle.php\">зимние загадки</a>.","answer":"Луна"},
 {"id":"q60","type":"Загадка · новогодняя традиция","title":"Старый год провожаем","body":"Что наступает после 31 декабря и начинается в полночь?","media":"❄️","mediaTitle":"Зимняя загадка","mediaText":"Прочитайте загадку и найдите точный ответ. Подборка тематик и традиционных загадок: <a target=\"_blank\" rel=\"noopener\" href=\"https://ddmoroz.ru/stsenarii/novogodnie-zagadki/\">новогодние загадки</a> · <a target=\"_blank\" rel=\"noopener\" href=\"https://www.planeta.co.ua/tales/new_year_puzzle.php\">зимние загадки</a>.","answer":"Новый год"}
 ];
-const STORE"campNewYearQuiz.v1";
+const STORE="campNewYearQuiz.v1";
 let state={index:0,notes:{},excluded:{},projector:false};
 try{const saved=JSON.parse(localStorage.getItem(STORE)||"{}");state={...state,...saved,notes:saved.notes||{},excluded:saved.excluded||{}}}catch{}
 const $=id=>document.getElementById(id);
